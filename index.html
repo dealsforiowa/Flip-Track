@@ -1,0 +1,3150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlipTrack</title>
+<!-- Firebase SDK — loaded as static tags so they always work -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0c;--surface:#111114;--surface2:#18181c;--surface3:#212126;--surface4:#2a2a30;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);--border3:rgba(255,255,255,0.18);
+  --accent:#c8f04a;--accent-dim:rgba(200,240,74,0.1);--accent-mid:rgba(200,240,74,0.25);--accent-text:#0a0a0c;
+  --text:#efefef;--text2:#999;--text3:#555;
+  --red:#ff5f57;--red-dim:rgba(255,95,87,0.12);
+  --green:#30d158;--green-dim:rgba(48,209,88,0.12);
+  --amber:#ffd60a;--amber-dim:rgba(255,214,10,0.1);
+  --blue:#64d2ff;--blue-dim:rgba(100,210,255,0.1);
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;--display:'Syne',sans-serif;
+  --r:10px;--r-sm:6px;--r-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;overflow:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--surface4);border-radius:2px}
+
+/* ── SCREENS ─────────────────────────────────────── */
+.screen{display:none;position:fixed;inset:0;z-index:10}
+.screen.active{display:flex}
+
+/* ── EMPLOYEE CLOCK PORTAL ───────────────────────── */
+#screen-clock{background:var(--bg);flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.clock-portal{width:100%;max-width:440px}
+.portal-logo{font-family:var(--display);font-size:28px;font-weight:800;color:var(--accent);letter-spacing:-1px;text-align:center;margin-bottom:4px}
+.portal-sub{text-align:center;font-size:12px;color:var(--text3);font-family:var(--mono);margin-bottom:40px;letter-spacing:1px;text-transform:uppercase}
+.clock-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r-lg);padding:32px;margin-bottom:16px}
+.clock-card-title{font-family:var(--display);font-size:16px;font-weight:600;margin-bottom:20px;color:var(--text)}
+.emp-select-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;max-height:260px;overflow-y:auto}
+.emp-select-btn{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;transition:all 0.15s;text-align:left;width:100%}
+.emp-select-btn:hover{border-color:var(--border3);background:var(--surface3)}
+.emp-select-btn.selected{border-color:var(--accent);background:var(--accent-dim)}
+.emp-select-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:13px;flex-shrink:0;border:1.5px solid}
+.emp-select-name{font-weight:500;font-size:14px;color:var(--text)}
+.emp-select-role{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.emp-select-status{margin-left:auto;flex-shrink:0}
+
+/* PIN pad */
+.pin-display{display:flex;gap:10px;justify-content:center;margin-bottom:24px}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border3);transition:all 0.2s}
+.pin-dot.filled{background:var(--accent);border-color:var(--accent)}
+.pin-dot.error{background:var(--red);border-color:var(--red)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pin-key{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:16px 8px;font-size:20px;font-family:var(--mono);font-weight:500;cursor:pointer;text-align:center;transition:all 0.1s;color:var(--text);user-select:none}
+.pin-key:hover{background:var(--surface3);border-color:var(--border2)}
+.pin-key:active{transform:scale(0.95);background:var(--surface4)}
+.pin-key.del{font-size:14px;color:var(--text2)}
+.pin-key.clr{font-size:12px;color:var(--text2);font-family:var(--sans)}
+.pin-error{text-align:center;font-size:12px;color:var(--red);font-family:var(--mono);min-height:20px;margin-top:8px}
+
+/* Clock status card */
+.status-card{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:20px;text-align:center;margin-bottom:16px}
+.status-emp-name{font-family:var(--display);font-size:22px;font-weight:700;margin-bottom:4px}
+.status-role{font-size:12px;color:var(--text2);font-family:var(--mono);margin-bottom:16px;text-transform:uppercase;letter-spacing:0.5px}
+.status-indicator{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-family:var(--mono);padding:4px 12px;border-radius:20px;margin-bottom:20px}
+.status-indicator.in{background:var(--green-dim);color:var(--green)}
+.status-indicator.out{background:var(--surface3);color:var(--text3)}
+.status-indicator::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.status-time{font-family:var(--mono);font-size:13px;color:var(--text2);margin-bottom:20px}
+.status-elapsed{font-family:var(--mono);font-size:32px;font-weight:500;color:var(--accent);margin-bottom:4px}
+.status-elapsed-label{font-size:11px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px}
+.clock-actions{display:flex;gap:10px;justify-content:center;margin-top:20px}
+
+/* Admin link */
+.admin-link{text-align:center;font-size:11px;color:var(--text3);font-family:var(--mono);cursor:pointer;padding:8px;transition:color 0.15s}
+.admin-link:hover{color:var(--text2)}
+
+/* ── ADMIN LOGIN ──────────────────────────────────── */
+#screen-admin-login{background:var(--bg);flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.admin-login-card{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--border2);border-radius:var(--r-lg);padding:32px}
+.admin-login-title{font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:4px}
+.admin-login-sub{font-size:12px;color:var(--text3);font-family:var(--mono);margin-bottom:24px}
+
+/* ── ADMIN DASHBOARD ─────────────────────────────── */
+#screen-admin{background:var(--bg);flex-direction:row}
+.sidebar{width:220px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:transform 0.25s ease;z-index:100}
+.sidebar-logo{padding:22px 20px 18px;border-bottom:1px solid var(--border)}
+.sidebar-logo-text{font-family:var(--display);font-size:18px;font-weight:800;color:var(--accent);letter-spacing:-0.5px}
+.sidebar-logo-badge{font-size:10px;font-family:var(--mono);color:var(--text3);margin-top:1px;letter-spacing:1px;text-transform:uppercase}
+.sidebar-section{padding:12px 0}
+.sidebar-section-label{padding:6px 18px;font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;color:var(--text2);font-size:13px;font-weight:400;transition:all 0.12s;border-left:2px solid transparent}
+.nav-item svg{width:15px;height:15px;flex-shrink:0;opacity:0.6}
+.nav-item:hover{color:var(--text);background:var(--surface2)}
+.nav-item.active{color:var(--accent);background:var(--accent-dim);border-left-color:var(--accent);font-weight:500}
+.nav-item.active svg{opacity:1}
+.sidebar-footer{margin-top:auto;padding:14px 18px;border-top:1px solid var(--border)}
+.logout-btn{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text3);cursor:pointer;font-family:var(--mono)}
+.logout-btn:hover{color:var(--red)}
+
+/* Hamburger button — hidden on desktop */
+.sidebar-toggle{display:none;align-items:center;justify-content:center;width:36px;height:36px;border-radius:var(--r-sm);background:var(--surface2);border:1px solid var(--border);cursor:pointer;flex-shrink:0}
+.sidebar-toggle svg{width:18px;height:18px;color:var(--text2)}
+
+/* Mobile overlay behind open sidebar */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99}
+.sidebar-overlay.active{display:block}
+
+@media(max-width:768px){
+  .sidebar{position:fixed;top:0;left:0;height:100%;transform:translateX(-100%);z-index:100}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-toggle{display:flex}
+  .admin-main{width:100%}
+  .content{padding:16px 14px}
+  .topbar{padding:12px 16px}
+  .g3{grid-template-columns:1fr 1fr}
+  .g4{grid-template-columns:1fr 1fr}
+  .metrics{grid-template-columns:1fr 1fr}
+}
+
+.admin-main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{padding:16px 28px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topbar-title{font-family:var(--display);font-size:18px;font-weight:700;letter-spacing:-0.3px}
+.topbar-sub{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:1px}
+.content{flex:1;overflow-y:auto;padding:24px 28px}
+
+/* ── COMPONENTS ──────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.card-title{font-family:var(--display);font-size:13px;font-weight:600;color:var(--text);margin-bottom:16px;letter-spacing:0.1px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.metric{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.metric-label{font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
+.metric-value{font-size:22px;font-weight:500;font-family:var(--mono)}
+.metric-value.pos{color:var(--green)}
+.metric-value.neg{color:var(--red)}
+.metric-value.accent{color:var(--accent)}
+
+.form-grid{display:grid;gap:10px;margin-bottom:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g4{grid-template-columns:1fr 1fr 1fr 1fr}
+.field label{display:block;font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 11px;color:var(--text);font-size:13px;font-family:var(--sans);outline:none;transition:border-color 0.15s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field select option{background:var(--surface2)}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-sm);font-size:13px;font-weight:500;cursor:pointer;transition:all 0.15s;border:1px solid transparent;font-family:var(--sans)}
+.btn-accent{background:var(--accent);color:var(--accent-text)}
+.btn-accent:hover{opacity:0.88}
+.btn-ghost{background:transparent;color:var(--text2);border-color:var(--border)}
+.btn-ghost:hover{color:var(--text);border-color:var(--border2);background:var(--surface2)}
+.btn-green{background:var(--green-dim);color:var(--green);border-color:rgba(48,209,88,0.25)}
+.btn-green:hover{background:rgba(48,209,88,0.2)}
+.btn-red{background:var(--red-dim);color:var(--red);border-color:rgba(255,95,87,0.25)}
+.btn-red:hover{background:rgba(255,95,87,0.22)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-xs{padding:3px 8px;font-size:11px;font-family:var(--mono)}
+.btn:active{transform:scale(0.97)}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:9px 12px;font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid var(--border);font-weight:400}
+td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tbody tr:hover td{background:var(--surface2)}
+tbody tr:last-child td{border-bottom:none}
+.empty-row td{text-align:center;color:var(--text3);padding:32px;font-family:var(--mono);font-size:12px}
+
+.badge{font-size:10px;padding:2px 7px;border-radius:4px;font-family:var(--mono);font-weight:500;white-space:nowrap}
+.badge-green{background:var(--green-dim);color:var(--green)}
+.badge-amber{background:var(--amber-dim);color:var(--amber)}
+.badge-red{background:var(--red-dim);color:var(--red)}
+.badge-blue{background:var(--blue-dim);color:var(--blue)}
+.badge-gray{background:var(--surface3);color:var(--text2)}
+.badge-accent{background:var(--accent-dim);color:var(--accent)}
+
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-hdr h2{font-family:var(--display);font-size:16px;font-weight:600}
+
+/* Steps */
+.steps{display:flex;gap:0;margin-bottom:20px;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--border)}
+.step{flex:1;text-align:center;padding:9px;font-size:11px;font-family:var(--mono);color:var(--text3);background:var(--surface2);border-right:1px solid var(--border);transition:all 0.2s}
+.step:last-child{border-right:none}
+.step.active{background:var(--accent-dim);color:var(--accent)}
+.step.done{background:var(--green-dim);color:var(--green)}
+
+/* Import zone */
+.import-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:28px 20px;text-align:center;cursor:pointer;transition:all 0.2s;background:var(--surface2)}
+.import-zone:hover,.import-zone.drag{border-color:var(--accent);background:var(--accent-dim)}
+.import-zone-icon{font-size:28px;margin-bottom:8px;display:block}
+.import-zone-title{font-family:var(--display);font-size:14px;font-weight:600;margin-bottom:3px}
+.import-zone-sub{font-size:11px;color:var(--text3);font-family:var(--mono)}
+
+/* Ledger */
+.ledger-pos{color:var(--green);font-family:var(--mono)}
+.ledger-neg{color:var(--red);font-family:var(--mono)}
+.ledger-neutral{color:var(--text2);font-family:var(--mono)}
+
+/* Toast */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:11px 16px;font-size:12px;color:var(--text);z-index:9999;display:flex;align-items:center;gap:8px;transform:translateY(60px);opacity:0;transition:all 0.25s;pointer-events:none;font-family:var(--mono)}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--green)}
+.toast-dot.err{background:var(--red)}
+.toast-dot.warn{background:var(--amber)}
+
+/* Timesheet section */
+.emp-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:20px}
+.roster-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;text-align:center}
+.roster-card.active-shift{border-color:rgba(48,209,88,0.4);background:rgba(48,209,88,0.04)}
+.roster-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:15px;margin:0 auto 8px;border:2px solid}
+.roster-name{font-family:var(--display);font-weight:600;font-size:13px;margin-bottom:2px}
+.roster-role{font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:8px}
+.roster-timer{font-family:var(--mono);font-size:18px;font-weight:500;color:var(--accent);margin-bottom:6px;min-height:26px}
+.clocked-dot{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:10px;margin-bottom:8px}
+.clocked-dot.on{background:var(--green-dim);color:var(--green)}
+.clocked-dot.off{background:var(--surface3);color:var(--text3)}
+.clocked-dot::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+
+/* Pay setup */
+.pay-settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.pay-settings-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.pay-settings-name{font-family:var(--display);font-weight:600;font-size:14px;margin-bottom:4px}
+.pay-settings-sub{font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:12px}
+
+/* Period selector */
+.period-bar{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.period-btn{padding:5px 12px;font-size:11px;font-family:var(--mono);border:1px solid var(--border);border-radius:20px;cursor:pointer;color:var(--text2);background:none;transition:all 0.15s}
+.period-btn:hover{border-color:var(--border2);color:var(--text)}
+.period-btn.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     SCREEN 1: EMPLOYEE CLOCK PORTAL
+════════════════════════════════════════════════ -->
+<div id="screen-clock" class="screen active">
+  <div class="clock-portal">
+    <div class="portal-logo">FlipTrack</div>
+    <div class="portal-sub">employee time portal</div>
+
+    <!-- Step A: pick employee -->
+    <div id="cp-step-select">
+      <div class="clock-card">
+        <div class="clock-card-title">Who are you?</div>
+        <div class="emp-select-list" id="emp-select-list">
+          <div style="color:var(--text3);font-family:var(--mono);font-size:12px;padding:8px">No employees set up yet. Ask your manager.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step B: PIN entry -->
+    <div id="cp-step-pin" style="display:none">
+      <div class="clock-card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+          <button class="btn btn-ghost btn-sm" onclick="cpBack()" style="padding:5px 10px;font-size:18px;line-height:1">&#8592;</button>
+          <div>
+            <div class="clock-card-title" style="margin:0" id="pin-emp-name">Enter PIN</div>
+            <div style="font-size:11px;color:var(--text3);font-family:var(--mono)" id="pin-emp-role"></div>
+          </div>
+        </div>
+        <div class="pin-display" id="pin-display">
+          <div class="pin-dot" id="pd0"></div>
+          <div class="pin-dot" id="pd1"></div>
+          <div class="pin-dot" id="pd2"></div>
+          <div class="pin-dot" id="pd3"></div>
+        </div>
+        <div class="pin-pad">
+          <button class="pin-key" onclick="pinKey('1')">1</button>
+          <button class="pin-key" onclick="pinKey('2')">2</button>
+          <button class="pin-key" onclick="pinKey('3')">3</button>
+          <button class="pin-key" onclick="pinKey('4')">4</button>
+          <button class="pin-key" onclick="pinKey('5')">5</button>
+          <button class="pin-key" onclick="pinKey('6')">6</button>
+          <button class="pin-key" onclick="pinKey('7')">7</button>
+          <button class="pin-key" onclick="pinKey('8')">8</button>
+          <button class="pin-key" onclick="pinKey('9')">9</button>
+          <button class="pin-key clr" onclick="pinClear()">Clear</button>
+          <button class="pin-key" onclick="pinKey('0')">0</button>
+          <button class="pin-key del" onclick="pinDel()">&#9003;</button>
+        </div>
+        <div class="pin-error" id="pin-error"></div>
+      </div>
+    </div>
+
+    <!-- Step C: Clock in/out action -->
+    <div id="cp-step-action" style="display:none">
+      <div class="status-card">
+        <div class="emp-select-avatar" id="action-avatar" style="width:56px;height:56px;margin:0 auto 10px;font-size:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;border:2px solid"></div>
+        <div class="status-emp-name" id="action-name"></div>
+        <div class="status-role" id="action-role"></div>
+        <div class="status-indicator" id="action-status-badge"></div>
+        <div class="status-time" id="action-time"></div>
+        <div id="action-elapsed-wrap" style="display:none">
+          <div class="status-elapsed" id="action-elapsed">0:00:00</div>
+          <div class="status-elapsed-label">time on shift</div>
+        </div>
+        <div class="clock-actions">
+          <button class="btn btn-green" id="action-in-btn" onclick="doClockIn()">&#9654; Clock in</button>
+          <button class="btn btn-red" id="action-out-btn" onclick="doClockOut()">&#9632; Clock out</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="cpBack2()">&#8592; Back</button>
+    </div>
+
+    <div class="admin-link" onclick="goAdminLogin()">Admin access</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     SCREEN 0: FIREBASE LOGIN
+════════════════════════════════════════════════ -->
+<div id="screen-firebase-login" class="screen" style="align-items:center;justify-content:center;background:var(--bg)">
+  <div class="admin-login-card" style="max-width:380px;width:100%">
+    <div style="font-family:var(--display);font-size:28px;font-weight:800;color:var(--accent);margin-bottom:2px">FlipTrack</div>
+    <div class="admin-login-sub" style="margin-bottom:20px">sign in to sync your data across all devices</div>
+
+    <div id="fb-login-form">
+      <div class="field" style="margin-bottom:12px">
+        <label>Email</label>
+        <input type="email" id="fb-email" placeholder="you@email.com" autocomplete="email">
+      </div>
+      <div class="field" style="margin-bottom:16px">
+        <label>Password</label>
+        <input type="password" id="fb-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')fbSignIn()">
+      </div>
+      <button class="btn btn-accent" style="width:100%;justify-content:center;margin-bottom:8px" onclick="fbSignIn()">Sign in</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="showFbRegister()">Create account</button>
+      <div id="fb-login-error" style="margin-top:10px;font-size:12px;color:var(--red);font-family:var(--mono);min-height:16px;text-align:center"></div>
+    </div>
+
+    <div id="fb-register-form" style="display:none">
+      <div style="font-size:13px;font-weight:600;margin-bottom:12px;color:var(--text)">Create your account</div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Email</label>
+        <input type="email" id="fb-reg-email" placeholder="you@email.com">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Password (min 6 chars)</label>
+        <input type="password" id="fb-reg-password" placeholder="••••••••">
+      </div>
+      <div class="field" style="margin-bottom:16px">
+        <label>Confirm password</label>
+        <input type="password" id="fb-reg-confirm" placeholder="••••••••" onkeydown="if(event.key==='Enter')fbRegister()">
+      </div>
+      <button class="btn btn-accent" style="width:100%;justify-content:center;margin-bottom:8px" onclick="fbRegister()">Create account</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="showFbLogin()">Back to sign in</button>
+      <div id="fb-reg-error" style="margin-top:10px;font-size:12px;color:var(--red);font-family:var(--mono);min-height:16px;text-align:center"></div>
+    </div>
+
+    <div id="fb-loading" style="display:none;text-align:center;padding:20px">
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text3)">Connecting to Firebase...</div>
+    </div>
+
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);font-family:var(--mono);text-align:center;line-height:1.8">
+      Need to set up Firebase first?<br>
+      <a href="https://console.firebase.google.com" target="_blank" style="color:var(--accent)">console.firebase.google.com</a>
+      — free Firestore database
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     SCREEN 2: ADMIN LOGIN
+════════════════════════════════════════════════ -->
+<div id="screen-admin-login" class="screen">
+  <div class="admin-login-card">
+    <div style="font-family:var(--display);font-size:24px;font-weight:800;color:var(--accent);margin-bottom:2px">FlipTrack</div>
+    <div class="admin-login-sub">admin login</div>
+    <div class="admin-login-title">Enter admin password</div>
+    <div class="admin-login-sub" style="margin-bottom:0">Default: <span style="color:var(--accent)">admin123</span> — change in Settings</div>
+    <div style="margin:20px 0 16px" class="field">
+      <label>Password</label>
+      <input type="password" id="admin-pw-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')adminLogin()">
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-accent" style="flex:1;justify-content:center" onclick="adminLogin()">Enter admin</button>
+      <button class="btn btn-ghost" onclick="showScreen('clock')">&#8592; Back</button>
+    </div>
+    <div id="admin-pw-error" style="margin-top:10px;font-size:12px;color:var(--red);font-family:var(--mono);min-height:16px"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     SCREEN 3: ADMIN DASHBOARD
+════════════════════════════════════════════════ -->
+<div id="screen-admin" class="screen">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-text">FlipTrack</div>
+      <div class="sidebar-logo-badge">admin dashboard</div>
+      <div id="fb-user-badge" style="display:none;margin-top:6px;font-size:10px;font-family:var(--mono);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+        <span id="fb-sync-dot" style="color:var(--text3)">●</span> <span id="fb-user-email"></span>
+      </div>
+    </div>
+    <nav>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Operations</div>
+        <div class="nav-item active" onclick="adminNav('timesheets',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 1.5"/></svg>Timesheets
+        </div>
+        <div class="nav-item" onclick="adminNav('employees',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="3"/><path d="M1 14s1-4 5-4 5 4 5 4"/><circle cx="12" cy="5" r="2"/><path d="M11 14h4s-.8-3-3-3"/></svg>Employees
+        </div>
+        <div class="nav-item" onclick="adminNav('payroll',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="14" height="9" rx="1"/><path d="M1 7h14M5 10.5h2M9 10.5h2"/></svg>Payroll
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Inventory</div>
+        <div class="nav-item" onclick="adminNav('ledger',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2h10v12H3zM6 2v12M3 5h10M3 8h10M3 11h10"/></svg>Ledger
+        </div>
+        <div class="nav-item" onclick="adminNav('inventory',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 7h12M5 3V1M11 3V1"/></svg>Inventory
+        </div>
+        <div class="nav-item" onclick="adminNav('sales',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12L6 8l3 3 5-6"/></svg>Sales
+        </div>
+        <div class="nav-item" onclick="adminNav('import',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M3 12h10"/></svg>Import file
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Reports</div>
+        <div class="nav-item" onclick="adminNav('overview',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="0.5"/><rect x="9" y="2" width="5" height="5" rx="0.5"/><rect x="2" y="9" width="5" height="5" rx="0.5"/><rect x="9" y="9" width="5" height="5" rx="0.5"/></svg>Overview
+        </div>
+        <div class="nav-item" onclick="adminNav('analytics',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13h2V7H2zM6 13h2V4H6zM10 13h2V9h-2z"/><path d="M14 2v11"/></svg>Analytics
+        </div>
+        <div class="nav-item" onclick="adminNav('settings',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M11.54 4.46l-1.41 1.41M4.46 11.54l-1.41 1.41"/></svg>Settings
+        </div>
+        <div class="nav-item" onclick="adminNav('backup',this)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><rect x="2" y="11" width="12" height="3" rx="1"/></svg>Backup data
+        </div>
+        <div class="nav-item" id="fb-signout-btn" style="display:none;color:var(--red)" onclick="fbSignOut()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M10 11l3-3-3-3M13 8H6"/></svg>Sign out
+        </div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="logout-btn" onclick="adminLogout()">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M10 11l4-3-4-3M14 8H6"/></svg>
+        Lock &amp; exit
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="admin-main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="sidebar-toggle" onclick="toggleSidebar()" title="Menu">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+        </div>
+        <div>
+          <div class="topbar-title" id="admin-page-title">Timesheets</div>
+          <div class="topbar-sub" id="admin-page-sub">live employee clock status</div>
+        </div>
+      </div>
+      <div id="topbar-actions"></div>
+    </div>
+    <div class="content" id="admin-content">
+      <!-- populated by JS -->
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><div class="toast-dot" id="toast-dot"></div><span id="toast-msg"></span></div>
+
+<script>
+var FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyCZsyPoYTWTBM1IdiGreKeSQZJbCllzs7o",
+  authDomain:        "flip-track.firebaseapp.com",
+  projectId:         "flip-track",
+  storageBucket:     "flip-track.firebasestorage.app",
+  messagingSenderId: "1036848725183",
+  appId:             "1:1036848725183:web:1ef2c67f035ee59ea79a0a"
+};
+
+// ══════════════════════════════════════════════════════
+// DATA LAYER — localStorage cache + Firestore sync
+// ══════════════════════════════════════════════════════
+function ls(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function ss(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+var employees = ls('ft3-emp') || [];
+var timelog   = ls('ft3-time') || [];
+var payroll   = ls('ft3-pay') || [];
+var inventory = ls('ft3-inv') || [];
+var sales     = ls('ft3-sales') || [];
+var ledger    = ls('ft3-ledger') || [];
+var settings  = ls('ft3-settings') || {adminPw:'admin123',bizName:'My Resale Co'};
+
+var _fbUser=null;
+var _db=null;
+var _saveDebounce=null;
+
+function save(){
+  ss('ft3-emp',employees);ss('ft3-time',timelog);ss('ft3-pay',payroll);
+  ss('ft3-inv',inventory);ss('ft3-sales',sales);ss('ft3-ledger',ledger);ss('ft3-settings',settings);
+  if(_db&&_fbUser){
+    clearTimeout(_saveDebounce);
+    _saveDebounce=setTimeout(fbSaveAll,1200);
+  }
+}
+
+function fbSaveAll(){
+  if(!_db||!_fbUser)return;
+  var syncDot=document.getElementById('fb-sync-dot');
+  if(syncDot)syncDot.style.color='var(--amber)';
+  _db.collection('users').doc(_fbUser.uid).set({
+    employees:employees,timelog:timelog,payroll:payroll,
+    inventory:inventory,sales:sales,ledger:ledger,
+    settings:settings,updatedAt:Date.now()
+  }).then(function(){
+    if(syncDot)syncDot.style.color='var(--green)';
+    console.log('Saved to Firestore OK');
+  }).catch(function(e){
+    if(syncDot)syncDot.style.color='var(--red)';
+    console.warn('Save failed:',e.message);
+    toast('Sync failed: '+e.message,'err');
+  });
+}
+
+function fbLoadAll(cb){
+  if(!_db||!_fbUser){if(cb)cb();return;}
+  console.log('Loading from Firestore, uid:',_fbUser.uid);
+  _db.collection('users').doc(_fbUser.uid).get().then(function(doc){
+    console.log('Firestore doc exists:',doc.exists);
+    if(doc.exists){
+      var d=doc.data();
+      employees=d.employees||[];timelog=d.timelog||[];payroll=d.payroll||[];
+      inventory=d.inventory||[];sales=d.sales||[];ledger=d.ledger||[];
+      if(d.settings)settings=d.settings;
+      ss('ft3-emp',employees);ss('ft3-time',timelog);ss('ft3-pay',payroll);
+      ss('ft3-inv',inventory);ss('ft3-sales',sales);ss('ft3-ledger',ledger);ss('ft3-settings',settings);
+      console.log('Loaded: inv='+inventory.length+' sales='+sales.length+' emp='+employees.length);
+    } else {
+      console.log('No data in Firestore yet for this user — fresh start');
+    }
+    if(cb)cb();
+  }).catch(function(e){
+    console.warn('Load failed:',e.message);
+    toast('Could not load cloud data: '+e.message,'err');
+    if(cb)cb();
+  });
+}
+
+// ── unused REST fallback vars kept for compatibility ──
+var _fbToken=null;var _fbUid=null;var _saveDebounce2=null;
+
+// ══════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════
+function fmt(n){return'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtLedger(n){return(n>=0?'+':'')+fmt(n)}
+function today(){return new Date().toISOString().split('T')[0]}
+function fmtDate(d){if(!d)return'—';try{return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})}catch(e){return d}}
+function fmtTime(ts){if(!ts)return'—';return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function fmtHours(ms){if(!ms||ms<0)return'0:00:00';var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h+':'+(m<10?'0':'')+m+':'+(sec<10?'0':'')+sec}
+function fmtHoursDecimal(ms){return((ms||0)/3600000).toFixed(2)}
+function initials(n){return(n||'').split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2)||'??'}
+var COLORS=[
+  {bg:'#0C3B6E',fg:'#64d2ff',bd:'#1a5fa8'},
+  {bg:'#0a3d24',fg:'#30d158',bd:'#1a7045'},
+  {bg:'#4a2800',fg:'#ffd60a',bd:'#8a5200'},
+  {bg:'#3a1060',fg:'#bf5af2',bd:'#6e2eb8'},
+  {bg:'#5a1a10',fg:'#ff9f0a',bd:'#a03010'}
+];
+function ec(i){return COLORS[i%COLORS.length]}
+
+var toastT;
+function toast(msg,type){
+  var t=document.getElementById('toast'),d=document.getElementById('toast-dot'),m=document.getElementById('toast-msg');
+  d.className='toast-dot'+(type==='err'?' err':type==='warn'?' warn':'');
+  m.textContent=msg;t.classList.add('show');clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ══════════════════════════════════════════════════════
+// SCREEN ROUTING
+// ══════════════════════════════════════════════════════
+function toggleSidebar(){
+  var sb=document.querySelector('.sidebar');
+  var ov=document.getElementById('sidebar-overlay');
+  if(sb.classList.contains('open')){closeSidebar();}
+  else{sb.classList.add('open');if(ov)ov.classList.add('active');}
+}
+function closeSidebar(){
+  var sb=document.querySelector('.sidebar');
+  var ov=document.getElementById('sidebar-overlay');
+  if(sb)sb.classList.remove('open');
+  if(ov)ov.classList.remove('active');
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');s.style.display='none';});
+  var el=document.getElementById('screen-'+id);
+  if(el){el.classList.add('active');el.style.display='flex';}
+}
+function goAdminLogin(){showScreen('admin-login');document.getElementById('admin-pw-input').value='';document.getElementById('admin-pw-error').textContent='';}
+function adminLogin(){
+  var pw=document.getElementById('admin-pw-input').value;
+  if(pw===settings.adminPw){showScreen('admin');renderAdmin('timesheets');}
+  else{document.getElementById('admin-pw-error').textContent='Incorrect password. Try again.';document.getElementById('admin-pw-input').value='';}
+}
+function adminLogout(){showScreen('clock');renderClockPortal();}
+
+// ══════════════════════════════════════════════════════
+// CLOCK PORTAL
+// ══════════════════════════════════════════════════════
+var cpSelectedEmp=null;
+var cpPin='';
+
+function renderClockPortal(){
+  var list=document.getElementById('emp-select-list');
+  if(!employees.length){
+    list.innerHTML='<div style="color:var(--text3);font-family:var(--mono);font-size:12px;padding:8px">No employees set up yet. Ask your manager to add you in Admin.</div>';
+    return;
+  }
+  list.innerHTML=employees.map(function(emp,i){
+    var c=ec(i);
+    var active=emp.clockedIn;
+    return '<button class="emp-select-btn" onclick="cpSelectEmp('+emp.id+')" style="'+(active?'border-color:rgba(48,209,88,0.5);background:rgba(48,209,88,0.04)':'')+'">'+
+      '<div class="emp-select-avatar" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bd+'">'+initials(emp.name)+'</div>'+
+      '<div><div class="emp-select-name">'+emp.name+'</div><div class="emp-select-role">'+emp.role+'</div></div>'+
+      '<div class="emp-select-status"><span class="clocked-dot '+(active?'on':'off')+'">'+(active?'in':'off')+'</span></div>'+
+    '</button>';
+  }).join('');
+  cpShowStep('select');
+}
+
+function cpShowStep(step){
+  document.getElementById('cp-step-select').style.display=step==='select'?'block':'none';
+  document.getElementById('cp-step-pin').style.display=step==='pin'?'block':'none';
+  document.getElementById('cp-step-action').style.display=step==='action'?'block':'none';
+}
+
+function cpSelectEmp(id){
+  cpSelectedEmp=employees.find(e=>e.id===id);
+  if(!cpSelectedEmp)return;
+  cpPin='';
+  document.getElementById('pin-emp-name').textContent=cpSelectedEmp.name;
+  document.getElementById('pin-emp-role').textContent=cpSelectedEmp.role;
+  updatePinDisplay();
+  document.getElementById('pin-error').textContent='';
+  cpShowStep('pin');
+}
+
+function cpBack(){cpSelectedEmp=null;cpPin='';cpShowStep('select');}
+function cpBack2(){cpShowStep('select');renderClockPortal();}
+
+function pinKey(k){
+  if(cpPin.length>=4)return;
+  cpPin+=k;
+  updatePinDisplay();
+  if(cpPin.length===4)setTimeout(checkPin,120);
+}
+function pinDel(){cpPin=cpPin.slice(0,-1);updatePinDisplay();}
+function pinClear(){cpPin='';updatePinDisplay();}
+
+function updatePinDisplay(){
+  for(var i=0;i<4;i++){
+    var d=document.getElementById('pd'+i);
+    d.className='pin-dot'+(i<cpPin.length?' filled':'');
+  }
+}
+
+function checkPin(){
+  if(cpPin===cpSelectedEmp.pin){
+    document.getElementById('pin-error').textContent='';
+    showActionStep();
+  } else {
+    for(var i=0;i<4;i++)document.getElementById('pd'+i).className='pin-dot error';
+    document.getElementById('pin-error').textContent='Wrong PIN. Try again.';
+    setTimeout(function(){cpPin='';updatePinDisplay();},700);
+  }
+}
+
+function showActionStep(){
+  var emp=cpSelectedEmp;
+  var idx=employees.indexOf(emp);
+  var c=ec(idx);
+  var av=document.getElementById('action-avatar');
+  av.textContent=initials(emp.name);
+  av.style.background=c.bg;av.style.color=c.fg;av.style.borderColor=c.bd;
+  document.getElementById('action-name').textContent=emp.name;
+  document.getElementById('action-role').textContent=emp.role+' · '+fmt(emp.rate)+'/hr';
+  var inBtn=document.getElementById('action-in-btn');
+  var outBtn=document.getElementById('action-out-btn');
+  var badge=document.getElementById('action-status-badge');
+  var elapsed=document.getElementById('action-elapsed-wrap');
+  var timeEl=document.getElementById('action-time');
+  if(emp.clockedIn){
+    badge.className='status-indicator in';badge.textContent='Clocked in';
+    timeEl.textContent='Since '+fmtTime(emp.clockInTime);
+    inBtn.style.display='none';outBtn.style.display='';
+    elapsed.style.display='block';
+    updateElapsed();
+  } else {
+    badge.className='status-indicator out';badge.textContent='Not clocked in';
+    timeEl.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    inBtn.style.display='';outBtn.style.display='none';
+    elapsed.style.display='none';
+  }
+  cpShowStep('action');
+}
+
+var elapsedInterval;
+function updateElapsed(){
+  clearInterval(elapsedInterval);
+  elapsedInterval=setInterval(function(){
+    if(!cpSelectedEmp||!cpSelectedEmp.clockedIn){clearInterval(elapsedInterval);return;}
+    document.getElementById('action-elapsed').textContent=fmtHours(Date.now()-cpSelectedEmp.clockInTime);
+  },1000);
+}
+
+function doClockIn(){
+  cpSelectedEmp.clockedIn=true;cpSelectedEmp.clockInTime=Date.now();
+  save();toast(cpSelectedEmp.name+' clocked in');
+  setTimeout(function(){clearInterval(elapsedInterval);cpShowStep('select');renderClockPortal();},1400);
+}
+
+function doClockOut(){
+  var emp=cpSelectedEmp;
+  var ms=Date.now()-emp.clockInTime;
+  var hrs=ms/3600000;
+  var entry={id:Date.now(),empId:emp.id,empName:emp.name,role:emp.role,rate:emp.rate,
+    type:emp.type,clockIn:emp.clockInTime,clockOut:Date.now(),ms:ms,hours:hrs,earned:hrs*emp.rate,paid:false};
+  timelog.push(entry);
+  emp.clockedIn=false;emp.clockInTime=null;
+  save();toast(emp.name+' clocked out — '+fmtHoursDecimal(ms)+' hrs');
+  clearInterval(elapsedInterval);
+  setTimeout(function(){cpShowStep('select');renderClockPortal();},1400);
+}
+
+// ══════════════════════════════════════════════════════
+// ADMIN DASHBOARD ROUTER
+// ══════════════════════════════════════════════════════
+var adminPageMeta={
+  timesheets:{title:'Timesheets',sub:'live clock status and shift history'},
+  employees:{title:'Employees',sub:'manage employees, PINs and pay rates'},
+  payroll:{title:'Payroll',sub:'pay history and period summaries'},
+  ledger:{title:'Ledger',sub:'every transaction — purchases out, sales in'},
+  inventory:{title:'Inventory',sub:'items in stock and sold'},
+  sales:{title:'Sales',sub:'record sales and revenue'},
+  import:{title:'Import file',sub:'import CSV or Excel from TikTok, Whatnot, Alibaba'},
+  overview:{title:'Overview',sub:'full business snapshot'},
+  analytics:{title:'Analytics',sub:'profit & loss charts — what you make and lose per item'},
+  backup:{title:'Backup & export',sub:'download all your data as a spreadsheet — never lose anything'},
+  settings:{title:'Settings',sub:'admin password and business name'}
+};
+
+function adminNav(page,el){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(el)el.classList.add('active');
+  closeSidebar(); // auto-close on mobile after selecting a page
+  renderAdmin(page);
+}
+
+function renderAdmin(page){
+  document.getElementById('admin-page-title').textContent=adminPageMeta[page].title;
+  document.getElementById('admin-page-sub').textContent=adminPageMeta[page].sub;
+  document.getElementById('topbar-actions').innerHTML='';
+  var c=document.getElementById('admin-content');
+  c.innerHTML='';
+  ({
+    timesheets:renderTimesheets,
+    employees:renderEmployees,
+    payroll:renderPayroll,
+    ledger:renderLedger,
+    inventory:renderInventory,
+    sales:renderSales,
+    import:renderImport,
+    overview:renderOverview,
+    analytics:renderAnalytics,
+    backup:renderBackup,
+    settings:renderSettings
+  }[page]||function(){c.innerHTML='<p style="color:var(--text3)">Coming soon.</p>'})();
+}
+
+// ══════════════════════════════════════════════════════
+// TIMESHEETS
+// ══════════════════════════════════════════════════════
+var timesheetInterval;
+function renderTimesheets(){
+  clearInterval(timesheetInterval);
+  var c=document.getElementById('admin-content');
+
+  // Period filter
+  var filterHTML='<div class="period-bar" id="ts-period-bar">'+
+    ['Today','This week','All time'].map((l,i)=>'<button class="period-btn'+(i===0?' active':'')+'" onclick="filterTimesheets(\''+l+'\',this)">'+l+'</button>').join('')+
+  '</div>';
+
+  // Live roster
+  var rosterHTML='<div class="section-hdr"><h2>Live floor</h2></div>'+
+    '<div class="emp-roster" id="ts-roster"></div>';
+
+  // Shift history
+  var tableHTML='<div class="section-hdr"><h2>Shift history</h2>'+
+    '<button class="btn btn-accent btn-sm" onclick="markAllPaid()">Mark all unpaid → paid</button>'+
+  '</div>'+
+  '<div class="card" style="padding:0"><div class="table-wrap">'+
+    '<table><thead><tr>'+
+    '<th>Employee</th><th>Role</th><th>Date</th><th>Clock in</th><th>Clock out</th>'+
+    '<th>Duration</th><th>Pay</th><th>Status</th><th></th>'+
+    '</tr></thead><tbody id="ts-table"></tbody></table></div></div>';
+
+  c.innerHTML=filterHTML+rosterHTML+tableHTML;
+  refreshTimesheetRoster();
+  refreshTimesheetTable('Today');
+  timesheetInterval=setInterval(refreshTimesheetRoster,5000);
+}
+
+function refreshTimesheetRoster(){
+  var el=document.getElementById('ts-roster');
+  if(!el)return;
+  if(!employees.length){el.innerHTML='<div style="color:var(--text3);font-size:12px;font-family:var(--mono)">No employees.</div>';return;}
+  el.innerHTML=employees.map(function(emp,i){
+    var c=ec(i);
+    var elapsed=emp.clockedIn?'<div class="roster-timer">'+fmtHours(Date.now()-emp.clockInTime)+'</div>':'<div class="roster-timer" style="color:var(--text3)">—</div>';
+    return '<div class="roster-card'+(emp.clockedIn?' active-shift':'')+'">'+
+      '<div class="roster-avatar" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bd+'">'+initials(emp.name)+'</div>'+
+      '<div class="roster-name">'+emp.name+'</div>'+
+      '<div class="roster-role">'+emp.role+'</div>'+
+      '<span class="clocked-dot '+(emp.clockedIn?'on':'off')+'">'+(emp.clockedIn?'on shift':'off')+'</span>'+
+      elapsed+
+      '<div style="font-size:11px;color:var(--text3);font-family:var(--mono)">'+fmt(emp.rate)+'/hr</div>'+
+    '</div>';
+  }).join('');
+}
+
+function filterTimesheets(period,el){
+  document.querySelectorAll('#ts-period-bar .period-btn').forEach(b=>b.classList.remove('active'));
+  if(el)el.classList.add('active');
+  refreshTimesheetTable(period);
+}
+
+function refreshTimesheetTable(period){
+  var tb=document.getElementById('ts-table');
+  if(!tb)return;
+  var now=new Date();
+  var filtered=timelog.filter(function(e){
+    if(period==='Today'){var d=new Date(e.clockIn);return d.toDateString()===now.toDateString();}
+    if(period==='This week'){var d=new Date(e.clockIn);var diff=(now-d)/86400000;return diff<7;}
+    return true;
+  });
+  if(!filtered.length){tb.innerHTML='<tr class="empty-row"><td colspan="9">No shifts for this period</td></tr>';return;}
+  tb.innerHTML=[...filtered].reverse().map(e=>{
+    var d=new Date(e.clockIn);
+    return '<tr>'+
+      '<td style="font-weight:500">'+e.empName+'</td>'+
+      '<td><span class="badge badge-gray">'+e.role+'</span></td>'+
+      '<td style="font-family:var(--mono);color:var(--text2)">'+fmtDate(e.clockIn)+'</td>'+
+      '<td style="font-family:var(--mono)">'+fmtTime(e.clockIn)+'</td>'+
+      '<td style="font-family:var(--mono)">'+fmtTime(e.clockOut)+'</td>'+
+      '<td style="font-family:var(--mono)">'+fmtHours(e.ms)+'</td>'+
+      '<td style="font-family:var(--mono);font-weight:500;color:var(--accent)">'+fmt(e.earned)+'</td>'+
+      '<td><span class="badge '+(e.paid?'badge-green':'badge-amber')+'">'+(e.paid?'paid':'unpaid')+'</span></td>'+
+      '<td style="display:flex;gap:4px">'+
+        (e.paid?'':'<button class="btn btn-green btn-xs" onclick="markPaid('+e.id+')">Pay</button>')+
+        '<button class="btn btn-ghost btn-xs" onclick="deleteShift('+e.id+')" style="color:var(--text3)">×</button>'+
+      '</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function markPaid(id){
+  var e=timelog.find(t=>t.id===id);if(!e)return;
+  e.paid=true;
+  payroll.push({id:Date.now(),empId:e.empId,name:e.empName,role:e.role,type:e.type,
+    hours:e.hours,rate:e.rate,amount:e.earned,date:today(),shiftId:e.id});
+  // Add to ledger
+  addLedgerEntry({type:'payroll',description:'Pay — '+e.empName+' ('+e.role+')',
+    amount:-Math.abs(e.earned),date:today(),ref:'PAYROLL'});
+  save();renderAdmin('timesheets');toast('Paid '+fmt(e.earned)+' to '+e.empName);
+}
+function markAllPaid(){
+  var unpaid=timelog.filter(e=>!e.paid);
+  if(!unpaid.length){toast('No unpaid shifts','warn');return;}
+  unpaid.forEach(e=>markPaid(e.id));
+}
+function deleteShift(id){
+  if(!confirm('Delete this shift record?'))return;
+  timelog=timelog.filter(t=>t.id!==id);save();renderAdmin('timesheets');
+}
+
+// ══════════════════════════════════════════════════════
+// EMPLOYEES
+// ══════════════════════════════════════════════════════
+function renderEmployees(){
+  var c=document.getElementById('admin-content');
+  c.innerHTML=`
+  <div class="card">
+    <div class="card-title">Add employee</div>
+    <div class="form-grid g4">
+      <div class="field"><label>Full name</label><input id="e-name" placeholder="Jane Smith"></div>
+      <div class="field"><label>Role</label>
+        <select id="e-role">
+          <option>Packer</option><option>Photographer</option><option>Shipper</option>
+          <option>Lister</option><option>Live host</option><option>Customer service</option><option>General helper</option>
+        </select>
+      </div>
+      <div class="field"><label>Hourly rate ($)</label><input id="e-rate" type="number" min="0" step="0.01" placeholder="15.00"></div>
+      <div class="field"><label>Worker type</label>
+        <select id="e-type"><option>Employee (W-2)</option><option>Contractor (1099)</option></select>
+      </div>
+    </div>
+    <div class="form-grid g2">
+      <div class="field"><label>4-digit PIN (employee uses to clock in)</label><input id="e-pin" type="password" maxlength="4" placeholder="••••" pattern="[0-9]{4}" inputmode="numeric"></div>
+      <div class="field"><label>Confirm PIN</label><input id="e-pin2" type="password" maxlength="4" placeholder="••••" pattern="[0-9]{4}" inputmode="numeric"></div>
+    </div>
+    <button class="btn btn-accent" onclick="addEmployee()">+ Add employee</button>
+  </div>
+  <div class="section-hdr"><h2>Employee roster</h2></div>
+  <div class="pay-settings-grid" id="emp-roster-admin"></div>`;
+  renderEmpRosterAdmin();
+}
+
+function renderEmpRosterAdmin(){
+  var el=document.getElementById('emp-roster-admin');
+  if(!el)return;
+  if(!employees.length){el.innerHTML='<p style="color:var(--text3);font-size:12px;font-family:var(--mono)">No employees yet.</p>';return;}
+  el.innerHTML=employees.map(function(emp,i){
+    var c=ec(i);
+    var totalPay=payroll.filter(p=>p.empId===emp.id).reduce((a,p)=>a+p.amount,0);
+    var totalHrs=payroll.filter(p=>p.empId===emp.id).reduce((a,p)=>a+(p.hours||0),0);
+    return '<div class="pay-settings-card">'+
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'+
+        '<div class="roster-avatar" style="width:36px;height:36px;background:'+c.bg+';color:'+c.fg+';border-color:'+c.bd+';font-size:12px">'+initials(emp.name)+'</div>'+
+        '<div><div class="pay-settings-name">'+emp.name+'</div>'+
+        '<div class="pay-settings-sub" style="margin:0">'+emp.role+' &middot; '+(emp.type.includes('1099')?'1099':'W-2')+'</div></div>'+
+      '</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;margin-bottom:12px">'+
+        '<div><div style="color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.5px">Rate</div><div style="font-family:var(--mono)">'+fmt(emp.rate)+'/hr</div></div>'+
+        '<div><div style="color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.5px">Total paid</div><div style="font-family:var(--mono);color:var(--accent)">'+fmt(totalPay)+'</div></div>'+
+        '<div><div style="color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.5px">Total hrs</div><div style="font-family:var(--mono)">'+totalHrs.toFixed(2)+'</div></div>'+
+        '<div><div style="color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.5px">PIN</div><div style="font-family:var(--mono)">'+emp.pin+'</div></div>'+
+      '</div>'+
+      '<div style="display:flex;gap:6px">'+
+        '<button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="editEmpRate('+emp.id+')">Edit rate</button>'+
+        '<button class="btn btn-ghost btn-sm" onclick="editEmpPin('+emp.id+')">PIN</button>'+
+        '<button class="btn btn-red btn-sm" onclick="removeEmployee('+emp.id+')">Remove</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+
+function addEmployee(){
+  var name=document.getElementById('e-name').value.trim();
+  var role=document.getElementById('e-role').value;
+  var rate=parseFloat(document.getElementById('e-rate').value)||0;
+  var type=document.getElementById('e-type').value;
+  var pin=document.getElementById('e-pin').value.trim();
+  var pin2=document.getElementById('e-pin2').value.trim();
+  if(!name){toast('Enter a name','err');return}
+  if(!/^\d{4}$/.test(pin)){toast('PIN must be exactly 4 digits','err');return}
+  if(pin!==pin2){toast('PINs do not match','err');return}
+  employees.push({id:Date.now(),name,role,rate,type,pin,clockedIn:false,clockInTime:null});
+  save();renderEmpRosterAdmin();
+  ['e-name','e-rate','e-pin','e-pin2'].forEach(id=>document.getElementById(id).value='');
+  toast(name+' added');
+}
+
+function editEmpRate(id){
+  var emp=employees.find(e=>e.id===id);if(!emp)return;
+  var r=prompt('New hourly rate for '+emp.name+' (current: $'+emp.rate+'):',emp.rate);
+  if(r===null)return;
+  var v=parseFloat(r);if(isNaN(v)){toast('Invalid rate','err');return;}
+  emp.rate=v;save();renderEmpRosterAdmin();toast('Rate updated');
+}
+function editEmpPin(id){
+  var emp=employees.find(e=>e.id===id);if(!emp)return;
+  var p=prompt('New 4-digit PIN for '+emp.name+':');
+  if(p===null)return;
+  if(!/^\d{4}$/.test(p)){toast('PIN must be 4 digits','err');return;}
+  emp.pin=p;save();renderEmpRosterAdmin();toast('PIN updated');
+}
+function removeEmployee(id){
+  if(!confirm('Remove this employee? Their shift history will remain.'))return;
+  employees=employees.filter(e=>e.id!==id);save();renderEmpRosterAdmin();
+}
+
+// ══════════════════════════════════════════════════════
+// PAYROLL
+// ══════════════════════════════════════════════════════
+function renderPayroll(){
+  var c=document.getElementById('admin-content');
+  var totalPay=payroll.reduce((a,p)=>a+p.amount,0);
+  var thisWeek=payroll.filter(p=>{var d=new Date(p.date);return(Date.now()-d.getTime())<604800000;}).reduce((a,p)=>a+p.amount,0);
+  c.innerHTML=
+  '<div class="metrics" style="grid-template-columns:repeat(3,1fr)">'+
+    '<div class="metric"><div class="metric-label">All time payroll</div><div class="metric-value neg">'+fmt(totalPay)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">This week</div><div class="metric-value neg">'+fmt(thisWeek)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Employees</div><div class="metric-value">'+employees.length+'</div></div>'+
+  '</div>'+
+  '<div class="section-hdr"><h2>Pay history</h2>'+
+    '<button class="btn btn-ghost btn-sm" onclick="exportPayrollCSV()">Export CSV</button>'+
+  '</div>'+
+  '<div class="card" style="padding:0"><div class="table-wrap"><table>'+
+    '<thead><tr><th>Employee</th><th>Role</th><th>Type</th><th>Date</th><th>Hours</th><th>Rate</th><th>Amount</th><th></th></tr></thead>'+
+    '<tbody id="pay-table"></tbody></table></div></div>';
+  renderPayTable();
+}
+function renderPayTable(){
+  var tb=document.getElementById('pay-table');if(!tb)return;
+  if(!payroll.length){tb.innerHTML='<tr class="empty-row"><td colspan="8">No payroll entries yet</td></tr>';return;}
+  tb.innerHTML=[...payroll].reverse().map(p=>'<tr>'+
+    '<td style="font-weight:500">'+p.name+'</td><td>'+p.role+'</td>'+
+    '<td><span class="badge '+(p.type&&p.type.includes('1099')?'badge-amber':'badge-green')+'">'+(p.type&&p.type.includes('1099')?'1099':'W-2')+'</span></td>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+p.date+'</td>'+
+    '<td style="font-family:var(--mono)">'+(p.hours?p.hours.toFixed(2):'—')+'</td>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+fmt(p.rate)+'/hr</td>'+
+    '<td style="font-family:var(--mono);font-weight:500;color:var(--accent)">'+fmt(p.amount)+'</td>'+
+    '<td><button class="btn btn-ghost btn-xs" onclick="deletePayEntry('+p.id+')" style="color:var(--text3)">×</button></td>'+
+  '</tr>').join('');
+}
+function deletePayEntry(id){if(!confirm('Delete?'))return;payroll=payroll.filter(p=>p.id!==id);save();renderPayroll();}
+function exportPayrollCSV(){
+  var rows=[['Employee','Role','Type','Date','Hours','Rate','Amount'],...payroll.map(p=>[p.name,p.role,p.type||'',p.date,p.hours?p.hours.toFixed(2):'',p.rate,p.amount.toFixed(2)])];
+  downloadCSV(rows,'payroll-export.csv');toast('Payroll exported');
+}
+
+// ══════════════════════════════════════════════════════
+// LEDGER
+// ══════════════════════════════════════════════════════
+function addLedgerEntry(entry){
+  ledger.push({id:Date.now()+Math.random(),date:entry.date||today(),type:entry.type,
+    description:entry.description,amount:entry.amount,ref:entry.ref||''});
+}
+function renderLedger(){
+  var c=document.getElementById('admin-content');
+  var totalIn=ledger.filter(e=>e.amount>0).reduce((a,e)=>a+e.amount,0);
+  var totalOut=ledger.filter(e=>e.amount<0).reduce((a,e)=>a+e.amount,0);
+  var net=totalIn+totalOut;
+  c.innerHTML=
+  '<div class="metrics" style="grid-template-columns:repeat(3,1fr)">'+
+    '<div class="metric"><div class="metric-label">Total in (sales)</div><div class="metric-value pos">'+fmt(totalIn)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Total out (costs)</div><div class="metric-value neg">'+fmt(Math.abs(totalOut))+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Net balance</div><div class="metric-value '+(net>=0?'pos':'neg')+'">'+fmt(net)+'</div></div>'+
+  '</div>'+
+  '<div class="section-hdr"><h2>All transactions</h2>'+
+    '<div style="display:flex;gap:8px">'+
+      '<button class="btn btn-ghost btn-sm" onclick="addManualLedger()">+ Manual entry</button>'+
+      '<button class="btn btn-ghost btn-sm" onclick="exportLedgerCSV()">Export</button>'+
+    '</div>'+
+  '</div>'+
+  '<div class="card" style="padding:0"><div class="table-wrap"><table>'+
+    '<thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Ref</th><th style="text-align:right">Amount</th><th></th></tr></thead>'+
+    '<tbody id="ledger-table"></tbody></table></div></div>';
+  renderLedgerTable();
+}
+function renderLedgerTable(){
+  var tb=document.getElementById('ledger-table');if(!tb)return;
+  if(!ledger.length){tb.innerHTML='<tr class="empty-row"><td colspan="6">No transactions yet. Purchases and sales appear here automatically.</td></tr>';return;}
+  var typeColors={purchase:'badge-red',sale:'badge-green',payroll:'badge-amber',manual:'badge-gray',other:'badge-gray'};
+  tb.innerHTML=[...ledger].reverse().map(e=>'<tr>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+e.date+'</td>'+
+    '<td><span class="badge '+(typeColors[e.type]||'badge-gray')+'">'+e.type+'</span></td>'+
+    '<td>'+e.description+'</td>'+
+    '<td style="font-family:var(--mono);color:var(--text3);font-size:11px">'+( e.ref||'')+'</td>'+
+    '<td style="text-align:right;font-family:var(--mono);font-weight:500" class="'+(e.amount>=0?'ledger-pos':'ledger-neg')+'">'+fmtLedger(e.amount)+'</td>'+
+    '<td><button class="btn btn-ghost btn-xs" onclick="deleteLedgerEntry(\''+e.id+'\')" style="color:var(--text3)">×</button></td>'+
+  '</tr>').join('');
+}
+function deleteLedgerEntry(id){if(!confirm('Delete?'))return;ledger=ledger.filter(e=>e.id!=id);save();renderLedger();}
+function addManualLedger(){
+  var desc=prompt('Description:');if(!desc)return;
+  var amt=prompt('Amount (use - for expenses, e.g. -50.00):');if(!amt)return;
+  var v=parseFloat(amt);if(isNaN(v)){toast('Invalid amount','err');return;}
+  addLedgerEntry({type:'manual',description:desc,amount:v,date:today()});
+  save();renderLedger();toast('Entry added');
+}
+function exportLedgerCSV(){
+  var rows=[['Date','Type','Description','Ref','Amount'],...ledger.map(e=>[e.date,e.type,e.description,e.ref||'',e.amount.toFixed(2)])];
+  downloadCSV(rows,'ledger-export.csv');toast('Ledger exported');
+}
+
+// ══════════════════════════════════════════════════════
+// INVENTORY
+// ══════════════════════════════════════════════════════
+function renderInventory(){
+  var c=document.getElementById('admin-content');
+  c.innerHTML=`
+  <div class="card">
+    <div class="card-title">Add purchase / wholesale order</div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);margin-bottom:14px;line-height:1.8">
+      For Alibaba orders: enter the <strong style="color:var(--text)">Order ID</strong> as the item name — you can rename it to something readable after. Enter the <strong style="color:var(--text)">total order amount</strong> you paid and the <strong style="color:var(--text)">total units</strong> received to auto-calculate cost per unit.
+    </p>
+    <div class="form-grid g3">
+      <div class="field"><label>Item name / Order ID</label><input id="i-name" placeholder="e.g. ORD-20240115 or Nike Lot"></div>
+      <div class="field"><label>Source / platform</label>
+        <select id="i-platform"><option>Alibaba</option><option>1688</option><option>TikTok Shop</option><option>Facebook Marketplace</option><option>eBay</option><option>Thrift store</option><option>Wholesale</option><option>Other</option></select>
+      </div>
+      <div class="field"><label>Category</label>
+        <select id="i-cat"><option>Sneakers</option><option>Clothing</option><option>Electronics</option><option>Accessories</option><option>Other</option></select>
+      </div>
+    </div>
+    <div class="form-grid g4">
+      <div class="field"><label>Total paid ($) for whole order</label><input id="i-cost" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcCostPerUnit()"></div>
+      <div class="field"><label>Total units in order</label><input id="i-qty" type="number" min="1" value="1" oninput="calcCostPerUnit()"></div>
+      <div class="field"><label>Cost per unit (auto)</label><input id="i-cpu" type="number" min="0" step="0.01" placeholder="0.00" style="background:var(--surface3);color:var(--accent)" readonly></div>
+      <div class="field"><label>Date purchased</label><input id="i-date" type="date"></div>
+    </div>
+    <div class="form-grid g2">
+      <div class="field"><label>Notes / SKU / lot description</label><input id="i-notes" placeholder="e.g. 120W White chargers, assorted sizes"></div>
+      <div class="field"><label>Expected sale price per unit ($)</label><input id="i-expected" type="number" min="0" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-accent" onclick="addInventoryItem()">+ Add to inventory</button>
+      <button class="btn btn-ghost" onclick="adminNav('import',null)">Import from file ↗</button>
+    </div>
+  </div>
+  <div class="section-hdr" style="margin-top:8px">
+    <h2>Stock</h2>
+    <span id="inv-count" style="font-size:12px;color:var(--text3);font-family:var(--mono)"></span>
+  </div>
+  <div class="card" style="padding:0"><div class="table-wrap"><table>
+    <thead><tr>
+      <th style="min-width:160px">Item / Order ID</th>
+      <th>Source</th><th>Units</th>
+      <th>Order total</th><th>This order/unit</th><th>Avg/unit (all orders)</th>
+      <th>Expected/unit</th><th>Date</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody id="inv-table"></tbody>
+  </table></div></div>`;
+  document.getElementById('i-date').value=today();
+  renderInvTable();
+}
+
+function calcCostPerUnit(){
+  var cost=parseFloat(document.getElementById('i-cost').value)||0;
+  var qty=parseInt(document.getElementById('i-qty').value)||1;
+  var cpu=document.getElementById('i-cpu');
+  if(cpu) cpu.value=qty>0?(cost/qty).toFixed(2):'0.00';
+}
+
+function renderInvTable(){
+  var tb=document.getElementById('inv-table');if(!tb)return;
+  var cnt=document.getElementById('inv-count');
+  var inStock=inventory.filter(function(i){return !i.sold;}).length;
+  if(cnt)cnt.textContent=inStock+' in stock / '+inventory.length+' total';
+  if(!inventory.length){tb.innerHTML='<tr class="empty-row"><td colspan="10">No inventory yet</td></tr>';return;}
+
+  // Fast avg-cost grouping: group by normalised friendly name directly (no fuzzy here)
+  var groupStats={};
+  inventory.forEach(function(it){
+    var key=normalizeName(it.friendlyName||it.name);
+    if(!groupStats[key])groupStats[key]={totalCost:0,totalUnits:0};
+    groupStats[key].totalCost+=it.cost;
+    groupStats[key].totalUnits+=(it.qty||1);
+  });
+
+  tb.innerHTML=[...inventory].reverse().map(function(it){
+    var qty=it.qty||1;
+    var cpu=qty>0?(it.cost/qty).toFixed(2):'—';
+    var displayName=it.friendlyName||it.name;
+    var key=normalizeName(displayName);
+    var gs=groupStats[key]||{totalCost:it.cost,totalUnits:qty};
+    var avgCpu=gs.totalUnits>0?(gs.totalCost/gs.totalUnits).toFixed(2):'—';
+    var nameCell=
+      '<span style="font-weight:500">'+displayName+'</span>'+
+      (it.friendlyName&&it.name!==it.friendlyName?'<div style="font-size:10px;color:var(--text3);font-family:var(--mono)">ID: '+it.name+'</div>':'')+
+      (it.notes?'<div style="font-size:11px;color:var(--text3);font-family:var(--mono)">'+it.notes+'</div>':'')+
+      '<button onclick="renameInvItem('+it.id+')" style="font-size:10px;font-family:var(--mono);color:var(--accent);background:none;border:none;cursor:pointer;padding:1px 0;display:block;margin-top:1px">'+(it.friendlyName?'rename':'+ add name')+'</button>';
+    return '<tr>'+
+      '<td style="min-width:160px">'+nameCell+'</td>'+
+      '<td style="color:var(--text2)">'+it.platform+'</td>'+
+      '<td style="font-family:var(--mono)">'+qty+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--red)">'+fmt(it.cost)+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--amber)">$'+cpu+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--accent)">$'+avgCpu+
+        (gs.totalUnits>qty?'<div style="font-size:10px;color:var(--text3)">across all orders</div>':'')+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--text2)">'+(it.expected?fmt(it.expected):'—')+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--text3)">'+(it.date||'—')+'</td>'+
+      '<td><span class="badge '+(it.sold?'badge-green':'badge-amber')+'">'+(it.sold?'sold':'in stock')+'</span></td>'+
+      '<td style="display:flex;gap:3px;align-items:center">'+
+        '<button class="btn btn-ghost btn-xs" onclick="editInvItem('+it.id+')" style="color:var(--accent)">edit</button>'+
+        '<button class="btn btn-ghost btn-xs" onclick="deleteInvItem('+it.id+')" style="color:var(--text3)">×</button>'+
+      '</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function renameInvItem(id){
+  var it=inventory.find(function(i){return i.id===id;});if(!it)return;
+  var current=it.friendlyName||it.name;
+  var newName=prompt('Set friendly name for "'+current+'".\nThis name will be used in analytics and the sales dropdown:',current);
+  if(newName===null)return;
+  newName=newName.trim();
+  if(!newName){toast('Name cannot be blank','err');return;}
+  it.friendlyName=newName;
+  save();renderInvTable();
+  rebuildAnalyticsData();
+  toast('Renamed to "'+newName+'"');
+}
+
+function addInventoryItem(item){
+  var it=item||{
+    name:document.getElementById('i-name').value.trim(),
+    cost:parseFloat(document.getElementById('i-cost').value)||0,
+    qty:parseInt(document.getElementById('i-qty').value)||1,
+    date:document.getElementById('i-date').value,
+    platform:document.getElementById('i-platform').value,
+    cat:document.getElementById('i-cat').value,
+    notes:document.getElementById('i-notes').value.trim(),
+    expected:parseFloat(document.getElementById('i-expected').value)||0
+  };
+  if(!it.name){toast('Enter an item name or order ID','err');return;}
+  var cpu=it.qty>0?(it.cost/it.qty):it.cost;
+  var id=Date.now();
+  inventory.push({id,sold:false,friendlyName:'',costPerUnit:parseFloat(cpu.toFixed(4)),...it});
+  addLedgerEntry({type:'purchase',
+    description:'Purchase — '+(it.notes||it.name)+(it.qty>1?' ('+it.qty+' units @ $'+cpu.toFixed(2)+'/ea)':''),
+    amount:-Math.abs(it.cost),date:it.date||today(),ref:'INV-'+id});
+  save();renderInvTable();
+  rebuildAnalyticsData();
+  if(!item){
+    ['i-name','i-cost','i-notes','i-expected','i-cpu'].forEach(function(x){var el=document.getElementById(x);if(el)el.value='';});
+    document.getElementById('i-qty').value='1';
+    toast('Order added — '+it.qty+' units @ $'+cpu.toFixed(2)+'/unit, '+fmt(it.cost)+' total');
+  }
+}
+
+function deleteInvItem(id){
+  if(!confirm('Remove?'))return;
+  inventory=inventory.filter(function(i){return i.id!==id;});
+  ledger=ledger.filter(function(e){return e.ref!=='INV-'+id;});
+  save();renderInvTable();
+}
+
+function editInvItem(id){
+  var it=inventory.find(function(i){return i.id===id;});if(!it)return;
+  // Build inline edit modal overlay
+  var cats=['Sneakers','Clothing','Electronics','Accessories','Other'];
+  var platforms=['Alibaba','1688','TikTok Shop','Facebook Marketplace','eBay','Thrift store','Wholesale','Other'];
+  var catOpts=cats.map(function(c){return'<option'+(c===it.cat?' selected':'')+'>'+c+'</option>';}).join('');
+  var platOpts=platforms.map(function(p){return'<option'+(p===it.platform?' selected':'')+'>'+p+'</option>';}).join('');
+  var overlay=document.createElement('div');
+  overlay.id='inv-edit-overlay';
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
+  overlay.innerHTML=`
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:var(--r-lg);padding:24px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto">
+    <div style="font-family:var(--display);font-size:16px;font-weight:600;margin-bottom:16px;color:var(--text)">Edit inventory item</div>
+    <div class="form-grid g2">
+      <div class="field"><label>Item name / Order ID</label><input id="ei-name" value="${(it.name||'').replace(/"/g,'&quot;')}"></div>
+      <div class="field"><label>Friendly name</label><input id="ei-fname" value="${(it.friendlyName||'').replace(/"/g,'&quot;')}" placeholder="e.g. 120W White Charger"></div>
+      <div class="field"><label>Source</label><select id="ei-platform">${platOpts}</select></div>
+      <div class="field"><label>Category</label><select id="ei-cat">${catOpts}</select></div>
+      <div class="field"><label>Total order cost ($)</label><input id="ei-cost" type="number" step="0.01" value="${it.cost}" oninput="editCalcCpu()"></div>
+      <div class="field"><label>Units in order</label><input id="ei-qty" type="number" min="1" value="${it.qty||1}" oninput="editCalcCpu()"></div>
+      <div class="field"><label>Cost per unit (auto)</label><input id="ei-cpu" readonly style="background:var(--surface3);color:var(--accent)" value="${it.qty>0?(it.cost/(it.qty||1)).toFixed(2):'0.00'}"></div>
+      <div class="field"><label>Expected sale price/unit ($)</label><input id="ei-expected" type="number" step="0.01" value="${it.expected||0}"></div>
+      <div class="field"><label>Date purchased</label><input id="ei-date" type="date" value="${it.date||''}"></div>
+      <div class="field"><label>Notes / SKU</label><input id="ei-notes" value="${(it.notes||'').replace(/"/g,'&quot;')}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-accent" onclick="saveInvEdit(${id})">Save changes</button>
+      <button class="btn btn-ghost" onclick="closeEditOverlay()">Cancel</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click',function(e){if(e.target===overlay)closeEditOverlay();});
+}
+
+function editCalcCpu(){
+  var cost=parseFloat(document.getElementById('ei-cost').value)||0;
+  var qty=parseInt(document.getElementById('ei-qty').value)||1;
+  var el=document.getElementById('ei-cpu');
+  if(el)el.value=(cost/qty).toFixed(2);
+}
+
+function saveInvEdit(id){
+  var it=inventory.find(function(i){return i.id===id;});if(!it)return;
+  var oldCost=it.cost;
+  it.name=document.getElementById('ei-name').value.trim()||it.name;
+  it.friendlyName=document.getElementById('ei-fname').value.trim();
+  it.platform=document.getElementById('ei-platform').value;
+  it.cat=document.getElementById('ei-cat').value;
+  it.cost=parseFloat(document.getElementById('ei-cost').value)||0;
+  it.qty=parseInt(document.getElementById('ei-qty').value)||1;
+  it.expected=parseFloat(document.getElementById('ei-expected').value)||0;
+  it.date=document.getElementById('ei-date').value;
+  it.notes=document.getElementById('ei-notes').value.trim();
+  it.costPerUnit=parseFloat((it.cost/(it.qty||1)).toFixed(4));
+  // Update ledger entry if cost changed
+  if(it.cost!==oldCost){
+    var le=ledger.find(function(e){return e.ref==='INV-'+id;});
+    if(le){le.amount=-Math.abs(it.cost);le.description='Purchase — '+(it.friendlyName||it.name)+(it.qty>1?' ('+it.qty+' units @ $'+(it.cost/it.qty).toFixed(2)+'/ea)'  :'');}
+  }
+  save();closeEditOverlay();renderInvTable();
+  // Always silently rebuild analytics data so it's fresh next time analytics is opened
+  rebuildAnalyticsData();
+  toast('Inventory updated');
+}
+
+function closeEditOverlay(){
+  var o=document.getElementById('inv-edit-overlay')||document.getElementById('sale-edit-overlay');
+  if(o)o.remove();
+}
+
+// ══════════════════════════════════════════════════════
+// SALES
+// ══════════════════════════════════════════════════════
+function renderSales(){
+  var c=document.getElementById('admin-content');
+  c.innerHTML=`
+  <div class="card">
+    <div class="card-title">Record a sale</div>
+    <div class="form-grid g2">
+      <div class="field"><label>Item sold</label><select id="s-item"><option value="">— select item —</option></select></div>
+      <div class="field"><label>Or enter item name manually</label><input id="s-manual" placeholder="If not in inventory"></div>
+    </div>
+    <div class="form-grid g4">
+      <div class="field"><label>Sale price ($)</label><input id="s-price" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Platform fee ($)</label><input id="s-fee" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Shipping cost ($)</label><input id="s-ship" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Date sold</label><input id="s-date" type="date"></div>
+    </div>
+    <div class="field" style="margin-bottom:14px"><label>Sale platform</label>
+      <select id="s-platform" style="width:50%">
+        <option>TikTok Shop</option><option>TikTok Live</option><option>Whatnot</option><option>Depop</option>
+        <option>eBay</option><option>Poshmark</option><option>Facebook Marketplace</option><option>Mercari</option>
+        <option>In person</option><option>Other</option>
+      </select>
+    </div>
+    <button class="btn btn-accent" onclick="addSale()">Record sale</button>
+  </div>
+  <div class="section-hdr" style="margin-top:8px"><h2>Sales log</h2></div>
+  <div class="card" style="padding:0"><div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Platform</th><th>Price</th><th>Cost</th><th>Fees</th><th>Profit</th><th>Date</th><th></th></tr></thead>
+    <tbody id="sales-table"></tbody>
+  </table></div></div>`;
+  document.getElementById('s-date').value=today();
+  populateSaleSelect();renderSalesTable();
+}
+function populateSaleSelect(){
+  var sel=document.getElementById('s-item');if(!sel)return;
+  var unsold=inventory.filter(function(i){return !i.sold;});
+  sel.innerHTML='<option value="">— select from inventory —</option>'+unsold.map(function(i){
+    var display=i.friendlyName||i.name;
+    var cpu=i.qty>0?(i.cost/(i.qty||1)):i.cost;
+    return '<option value="'+i.id+'">'+display+' (cost/unit: '+fmt(cpu)+')</option>';
+  }).join('');
+}
+
+function addSale(){
+  var itemId=parseInt(document.getElementById('s-item').value)||0;
+  var manual=document.getElementById('s-manual').value.trim();
+  var price=parseFloat(document.getElementById('s-price').value)||0;
+  var fee=parseFloat(document.getElementById('s-fee').value)||0;
+  var ship=parseFloat(document.getElementById('s-ship').value)||0;
+  var date=document.getElementById('s-date').value;
+  var platform=document.getElementById('s-platform').value;
+  var itemName='',itemCost=0;
+  if(itemId){
+    var item=inventory.find(function(i){return i.id===itemId;});
+    if(item){
+      // Always use friendlyName if set — this is the canonical name for analytics
+      itemName=item.friendlyName||item.name;
+      // Use cost-per-unit, not total order cost
+      itemCost=item.qty>0?(item.cost/(item.qty||1)):item.cost;
+      item.sold=true;
+    }
+  } else if(manual){
+    itemName=manual;
+  } else {
+    toast('Select an item or enter a name','err');return;
+  }
+  var profit=price-itemCost-fee-ship;
+  var saleId=Date.now();
+  sales.push({id:saleId,itemId,itemName,cost:itemCost,price,fee,ship,profit,date,platform});
+  addLedgerEntry({type:'sale',description:'Sale — '+itemName+' via '+platform,
+    amount:price,date:date||today(),ref:'SALE-'+saleId});
+  if(fee+ship>0)addLedgerEntry({type:'sale',description:'Fees/shipping — '+itemName,
+    amount:-(fee+ship),date:date||today(),ref:'FEE-'+saleId});
+  save();renderSalesTable();populateSaleSelect();rebuildAnalyticsData();
+  ['s-price','s-fee','s-ship','s-manual'].forEach(function(x){var el=document.getElementById(x);if(el)el.value='';});
+  toast('Sale recorded — profit: '+fmt(profit),profit>=0?'':'warn');
+}
+function deleteSale(id){
+  if(!confirm('Remove sale?'))return;
+  var s=sales.find(function(x){return x.id===id;});
+  if(s){var it=inventory.find(function(i){return i.id===s.itemId;});if(it)it.sold=false;
+    ledger=ledger.filter(function(e){return e.ref!=='SALE-'+id&&e.ref!=='FEE-'+id;});}
+  sales=sales.filter(function(x){return x.id!==id;});save();renderSalesTable();
+}
+function renderSalesTable(){
+  var tb=document.getElementById('sales-table');if(!tb)return;
+  if(!sales.length){tb.innerHTML='<tr class="empty-row"><td colspan="9">No sales yet</td></tr>';return;}
+  tb.innerHTML=[...sales].reverse().map(function(s){
+    return '<tr>'+
+    '<td style="font-weight:500">'+s.itemName+'</td>'+
+    '<td><span class="badge badge-blue">'+s.platform+'</span></td>'+
+    '<td style="font-family:var(--mono);color:var(--green)">'+fmt(s.price)+'</td>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+fmt(s.cost)+'</td>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+fmt(s.fee+s.ship)+'</td>'+
+    '<td style="font-family:var(--mono);font-weight:500" class="'+(s.profit>=0?'ledger-pos':'ledger-neg')+'">'+fmtLedger(s.profit)+'</td>'+
+    '<td style="font-family:var(--mono);color:var(--text2)">'+(s.date||'—')+'</td>'+
+    '<td style="display:flex;gap:3px">'+
+      '<button class="btn btn-ghost btn-xs" onclick="editSale('+s.id+')" style="color:var(--accent)">edit</button>'+
+      '<button class="btn btn-ghost btn-xs" onclick="deleteSale('+s.id+')" style="color:var(--text3)">×</button>'+
+    '</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function editSale(id){
+  var s=sales.find(function(x){return x.id===id;});if(!s)return;
+  var platforms=['TikTok Shop','TikTok Live','Whatnot','Depop','eBay','Poshmark','Facebook Marketplace','Mercari','In person','Other'];
+  var platOpts=platforms.map(function(p){return'<option'+(p===s.platform?' selected':'')+'>'+p+'</option>';}).join('');
+  var overlay=document.createElement('div');
+  overlay.id='sale-edit-overlay';
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
+  overlay.innerHTML=`
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:var(--r-lg);padding:24px;width:100%;max-width:520px">
+    <div style="font-family:var(--display);font-size:16px;font-weight:600;margin-bottom:16px;color:var(--text)">Edit sale</div>
+    <div class="form-grid g2">
+      <div class="field"><label>Item name</label><input id="es-name" value="${(s.itemName||'').replace(/"/g,'&quot;')}"></div>
+      <div class="field"><label>Platform</label><select id="es-platform">${platOpts}</select></div>
+      <div class="field"><label>Sale price ($)</label><input id="es-price" type="number" step="0.01" value="${s.price}" oninput="editCalcProfit()"></div>
+      <div class="field"><label>Item cost ($)</label><input id="es-cost" type="number" step="0.01" value="${s.cost}" oninput="editCalcProfit()"></div>
+      <div class="field"><label>Platform fee ($)</label><input id="es-fee" type="number" step="0.01" value="${s.fee}" oninput="editCalcProfit()"></div>
+      <div class="field"><label>Shipping ($)</label><input id="es-ship" type="number" step="0.01" value="${s.ship}" oninput="editCalcProfit()"></div>
+      <div class="field"><label>Date sold</label><input id="es-date" type="date" value="${s.date||''}"></div>
+      <div class="field"><label>Profit (auto)</label><input id="es-profit" readonly style="background:var(--surface3);color:var(--accent)" value="${s.profit.toFixed(2)}"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-accent" onclick="saveSaleEdit(${id})">Save changes</button>
+      <button class="btn btn-ghost" onclick="closeEditOverlay()">Cancel</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click',function(e){if(e.target===overlay)closeEditOverlay();});
+}
+
+function editCalcProfit(){
+  var price=parseFloat(document.getElementById('es-price').value)||0;
+  var cost=parseFloat(document.getElementById('es-cost').value)||0;
+  var fee=parseFloat(document.getElementById('es-fee').value)||0;
+  var ship=parseFloat(document.getElementById('es-ship').value)||0;
+  var el=document.getElementById('es-profit');
+  if(el)el.value=(price-cost-fee-ship).toFixed(2);
+}
+
+function saveSaleEdit(id){
+  var s=sales.find(function(x){return x.id===id;});if(!s)return;
+  s.itemName=document.getElementById('es-name').value.trim()||s.itemName;
+  s.platform=document.getElementById('es-platform').value;
+  s.price=parseFloat(document.getElementById('es-price').value)||0;
+  s.cost=parseFloat(document.getElementById('es-cost').value)||0;
+  s.fee=parseFloat(document.getElementById('es-fee').value)||0;
+  s.ship=parseFloat(document.getElementById('es-ship').value)||0;
+  s.date=document.getElementById('es-date').value;
+  s.profit=s.price-s.cost-s.fee-s.ship;
+  // Update ledger entries
+  var le=ledger.find(function(e){return e.ref==='SALE-'+id;});
+  if(le){le.amount=s.price;le.description='Sale — '+s.itemName+' via '+s.platform;le.date=s.date;}
+  var fe=ledger.find(function(e){return e.ref==='FEE-'+id;});
+  if(fe){fe.amount=-(s.fee+s.ship);fe.date=s.date;}
+  save();closeEditOverlay();renderSalesTable();toast('Sale updated');
+}
+
+// ══════════════════════════════════════════════════════
+// IMPORT  — 4-step wizard with type detection
+// Steps: 0=choose type  1=upload  2=(sales) platform  3=map  4=preview+confirm
+// ══════════════════════════════════════════════════════
+var csvData={headers:[],rows:[]};
+var _importMode='';       // 'inventory' | 'payroll' | 'sales'
+var _salesPlatform='';    // 'tiktok' | 'whatnot' | 'other'
+var _xlsxLoaded=false;
+
+// ── field definitions per mode ──────────────────────
+
+var invFieldDefs=[
+  {id:'name',    label:'Item name *',       required:true,  hint:'product name,title,item,description,product,product title,sku name,item name'},
+  {id:'cost',    label:'Cost paid *',        required:true,  hint:'cost,price,amount,total,purchase price,unit price,subtotal,item price,order total'},
+  {id:'qty',     label:'Quantity',           required:false, hint:'quantity,qty,units,pieces,count,amount,number'},
+  {id:'date',    label:'Date purchased',     required:false, hint:'date,order date,purchase date,created,placed,ordered'},
+  {id:'platform',label:'Source / supplier',  required:false, hint:'platform,source,vendor,supplier,channel,store,seller,brand'},
+  {id:'cat',     label:'Category',           required:false, hint:'category,type,department,class,group'},
+  {id:'notes',   label:'Notes / SKU / ID',   required:false, hint:'sku,notes,variant,size,condition,model,id,reference,order id,order number'}
+];
+
+var payFieldDefs=[
+  {id:'empname', label:'Employee name *',   required:true,  hint:'name,employee,employee name,worker,staff,person,full name'},
+  {id:'amount',  label:'Amount paid *',      required:true,  hint:'amount,pay,payment,gross pay,net pay,wages,salary,earnings,total pay,check amount,gross,net'},
+  {id:'hours',   label:'Hours worked',       required:false, hint:'hours,hrs,time,duration,hours worked,total hours,regular hours'},
+  {id:'rate',    label:'Hourly rate',        required:false, hint:'rate,hourly,hourly rate,wage,pay rate,base rate'},
+  {id:'date',    label:'Pay date',           required:false, hint:'date,pay date,payment date,period,period end,check date,payday'},
+  {id:'role',    label:'Role / position',    required:false, hint:'role,position,title,job,department,type,job title'},
+  {id:'emptype', label:'W-2 or 1099',        required:false, hint:'type,worker type,classification,employee type,w2,1099,employment type'}
+];
+
+// TikTok Shop export columns (standard format)
+var tiktokFieldDefs=[
+  {id:'itemname',  label:'Product / item name *', required:true,  hint:'product name,item name,product,sku name,product title,item title,name'},
+  {id:'price',     label:'Sale price *',           required:true,  hint:'price,sale price,selling price,item price,unit price,amount,order amount,subtotal,total'},
+  {id:'orderId',   label:'Order ID',               required:false, hint:'order id,order number,order #,id,order'},
+  {id:'date',      label:'Order date',             required:false, hint:'date,order date,created,placed,time,order time,purchase date'},
+  {id:'qty',       label:'Quantity',               required:false, hint:'quantity,qty,units,count'},
+  {id:'fee',       label:'Platform / commission fee', required:false, hint:'fee,commission,platform fee,tiktok fee,service fee,transaction fee'},
+  {id:'shipping',  label:'Shipping cost',          required:false, hint:'shipping,ship,shipping fee,delivery,freight,postage,shipping cost'},
+  {id:'status',    label:'Order status',           required:false, hint:'status,order status,fulfillment,state'},
+  {id:'buyerName', label:'Buyer name',             required:false, hint:'buyer,customer,name,buyer name,customer name,recipient'},
+  {id:'sku',       label:'SKU / variant',          required:false, hint:'sku,variant,variation,size,color,option,spec'}
+];
+
+// Whatnot export columns (standard format)
+var whatnotFieldDefs=[
+  {id:'itemname',  label:'Item name *',             required:true,  hint:'item,name,item name,product,title,listing,description'},
+  {id:'price',     label:'Sale price *',            required:true,  hint:'price,sale price,sold price,winning bid,bid,amount,total,hammer price'},
+  {id:'orderId',   label:'Order / show ID',         required:false, hint:'order id,order,show id,transaction,id,order number'},
+  {id:'date',      label:'Sale date',               required:false, hint:'date,sale date,order date,sold date,show date,time,created'},
+  {id:'qty',       label:'Quantity',                required:false, hint:'quantity,qty,units,count'},
+  {id:'fee',       label:'Whatnot fee / commission',required:false, hint:'fee,commission,whatnot fee,platform fee,seller fee,transaction fee'},
+  {id:'shipping',  label:'Shipping',                required:false, hint:'shipping,ship,shipping fee,delivery,postage'},
+  {id:'buyerName', label:'Buyer username',          required:false, hint:'buyer,username,buyer name,customer,winner,bidder'},
+  {id:'showName',  label:'Show / stream name',      required:false, hint:'show,show name,stream,listing,event'},
+  {id:'category',  label:'Category',                required:false, hint:'category,type,department,class'}
+];
+
+var otherSalesFieldDefs=[
+  {id:'itemname', label:'Item name *',      required:true,  hint:'item,name,product,title,description,sku name'},
+  {id:'price',    label:'Sale price *',     required:true,  hint:'price,sale price,amount,total,revenue,income'},
+  {id:'cost',     label:'Item cost (COGS)', required:false, hint:'cost,cogs,purchase price,cost of goods'},
+  {id:'date',     label:'Sale date',        required:false, hint:'date,sale date,order date,sold'},
+  {id:'platform', label:'Platform',         required:false, hint:'platform,channel,marketplace,source'},
+  {id:'fee',      label:'Fees',             required:false, hint:'fee,commission,platform fee,transaction fee'},
+  {id:'shipping', label:'Shipping',         required:false, hint:'shipping,ship,delivery,postage'},
+  {id:'orderId',  label:'Order ID',         required:false, hint:'order id,order,id,transaction'}
+];
+
+function activeFieldDefs(){
+  if(_importMode==='payroll') return payFieldDefs;
+  if(_importMode==='sales'){
+    if(_salesPlatform==='tiktok') return tiktokFieldDefs;
+    if(_salesPlatform==='whatnot') return whatnotFieldDefs;
+    return otherSalesFieldDefs;
+  }
+  return invFieldDefs;
+}
+
+// ── render shell ────────────────────────────────────
+
+function renderImport(){
+  var c=document.getElementById('admin-content');
+  c.innerHTML=`
+  <div class="steps">
+    <div class="step active" id="istep-type">1 — what is this?</div>
+    <div class="step"        id="istep-upload">2 — upload file</div>
+    <div class="step"        id="istep-platform">3 — platform</div>
+    <div class="step"        id="istep-map">4 — map columns</div>
+    <div class="step"        id="istep-preview">5 — confirm</div>
+  </div>
+
+  <!-- STEP 0: choose type -->
+  <div id="import-s0">
+    <div class="section-hdr"><h2>What are you importing?</h2></div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);margin-bottom:20px">Choose the type so FlipTrack knows exactly where to put the data.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
+      <div class="card" style="cursor:pointer;padding:22px;text-align:center;transition:border-color 0.15s" onclick="chooseImportType('inventory')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:28px;margin-bottom:10px">&#128230;</div>
+        <div style="font-family:var(--display);font-size:14px;font-weight:600;margin-bottom:6px">Inventory / Purchases</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">Items you bought from Alibaba, thrift stores, wholesale suppliers. Posted as expenses in the ledger.</p>
+      </div>
+      <div class="card" style="cursor:pointer;padding:22px;text-align:center;transition:border-color 0.15s" onclick="chooseImportType('sales')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:28px;margin-bottom:10px">&#128176;</div>
+        <div style="font-family:var(--display);font-size:14px;font-weight:600;margin-bottom:6px">Sales</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">Orders you sold on TikTok Shop, Whatnot, eBay, Depop, or any other platform. Posted as revenue.</p>
+      </div>
+      <div class="card" style="cursor:pointer;padding:22px;text-align:center;transition:border-color 0.15s" onclick="chooseImportType('payroll')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:28px;margin-bottom:10px">&#128104;&#8205;&#128188;</div>
+        <div style="font-family:var(--display);font-size:14px;font-weight:600;margin-bottom:6px">Employee Pay</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">Pay records from Google Sheets, Excel, Gusto, QuickBooks, or any payroll tracker. Posted as labor expenses.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 1: upload -->
+  <div id="import-s1" style="display:none">
+    <div class="import-zone" id="drop-zone" onclick="document.getElementById('import-file').click()">
+      <span class="import-zone-icon">&#8659;</span>
+      <div class="import-zone-title" id="dz-title">Drop your file here</div>
+      <div class="import-zone-sub">.csv &nbsp;.xlsx &nbsp;.xls &nbsp;— drag &amp; drop or click to browse</div>
+      <input type="file" id="import-file" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleImportFile(this.files[0])">
+    </div>
+    <div id="import-source-guide" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:16px"></div>
+    <div id="import-template-dl" style="margin-top:16px;display:none">
+      <button class="btn btn-ghost btn-sm" id="template-btn">&#8659; Download template CSV</button>
+    </div>
+    <div style="margin-top:14px"><button class="btn btn-ghost btn-sm" onclick="goIStep(0)">← Back</button></div>
+  </div>
+
+  <!-- STEP 2: sales platform picker -->
+  <div id="import-s2" style="display:none">
+    <div class="section-hdr"><h2>Which platform did these sales come from?</h2></div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);margin-bottom:20px">Each platform exports columns with different names. Choosing the right one auto-fills the column mapping for you.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">
+      <div class="card" style="cursor:pointer;padding:20px;text-align:center;transition:border-color 0.15s" onclick="chooseSalesPlatform('tiktok')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:26px;margin-bottom:8px">&#127381;</div>
+        <div style="font-family:var(--display);font-weight:600;font-size:13px;margin-bottom:4px">TikTok Shop</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">Seller Center order exports. Auto-maps TikTok column names.</p>
+      </div>
+      <div class="card" style="cursor:pointer;padding:20px;text-align:center;transition:border-color 0.15s" onclick="chooseSalesPlatform('whatnot')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:26px;margin-bottom:8px">&#127917;</div>
+        <div style="font-family:var(--display);font-weight:600;font-size:13px;margin-bottom:4px">Whatnot</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">Seller Dashboard order exports. Auto-maps Whatnot column names.</p>
+      </div>
+      <div class="card" style="cursor:pointer;padding:20px;text-align:center;transition:border-color 0.15s" onclick="chooseSalesPlatform('other')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor=''">
+        <div style="font-size:26px;margin-bottom:8px">&#128722;</div>
+        <div style="font-family:var(--display);font-weight:600;font-size:13px;margin-bottom:4px">Other platform</div>
+        <p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.6">eBay, Poshmark, Depop, Mercari, Facebook, in-person, or any other source.</p>
+      </div>
+    </div>
+    <div style="margin-top:14px"><button class="btn btn-ghost btn-sm" onclick="goIStep(1)">← Back</button></div>
+  </div>
+
+  <!-- STEP 3: map columns -->
+  <div id="import-s3" style="display:none">
+    <div class="card">
+      <div class="card-title" id="map-title">Map columns</div>
+      <p style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-bottom:16px">
+        Detected <span id="col-count" style="color:var(--accent)">0</span> columns and <span id="row-count" style="color:var(--accent)">0</span> rows.
+        Fields marked <span style="color:var(--accent)">*</span> are required. Auto-matched columns are highlighted.
+      </p>
+      <div class="form-grid g2" id="mapping-fields"></div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn btn-accent" onclick="previewImport()">Preview import →</button>
+        <button class="btn btn-ghost"  onclick="goIStep(_importMode==='sales'?2:1)">← Back</button>
+        <button class="btn btn-ghost"  onclick="resetImport()">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: preview & confirm -->
+  <div id="import-s4" style="display:none">
+    <div class="card">
+      <div class="card-title" id="preview-title">Preview import</div>
+      <div id="import-summary-banner" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:16px;font-size:12px;font-family:var(--mono);line-height:1.8;color:var(--text2)"></div>
+      <div class="table-wrap"><table><thead><tr id="prev-head"></tr></thead><tbody id="prev-body"></tbody></table></div>
+      <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-accent" id="confirm-btn" onclick="confirmImport()">Import <span id="import-count">0</span> records</button>
+        <button class="btn btn-ghost"  onclick="goIStep(3)">← Back to mapping</button>
+        <button class="btn btn-ghost"  onclick="resetImport()">Start over</button>
+      </div>
+    </div>
+  </div>`;
+  setupDropZone();
+}
+
+// ── step navigation ──────────────────────────────────
+
+var _istepNames=['istep-type','istep-upload','istep-platform','istep-map','istep-preview'];
+function goIStep(n){
+  ['import-s0','import-s1','import-s2','import-s3','import-s4'].forEach(function(id,i){
+    var el=document.getElementById(id);if(el)el.style.display=(i===n)?'block':'none';
+  });
+  _istepNames.forEach(function(id,i){
+    var el=document.getElementById(id);if(!el)return;
+    el.className='step'+(i===n?' active':i<n?' done':'');
+  });
+}
+
+function chooseImportType(mode){
+  _importMode=mode;
+  _salesPlatform='';
+  var titles={
+    inventory:'Drop your inventory / purchase file',
+    sales:'Drop your sales export file',
+    payroll:'Drop your payroll / pay records file'
+  };
+  var el=document.getElementById('dz-title');if(el)el.textContent=titles[mode];
+  renderSourceGuide(mode);
+  var tdl=document.getElementById('import-template-dl');
+  var tbtn=document.getElementById('template-btn');
+  if(mode==='payroll'){
+    if(tdl)tdl.style.display='block';
+    if(tbtn)tbtn.onclick=downloadPayTemplate;
+  } else if(mode==='inventory'){
+    if(tdl)tdl.style.display='block';
+    if(tbtn){tbtn.textContent='↓ Download inventory template CSV';tbtn.onclick=downloadInvTemplate;}
+  } else {
+    if(tdl)tdl.style.display='none';
+  }
+  goIStep(1);
+}
+
+function renderSourceGuide(mode){
+  var guides={
+    inventory:[
+      ['Alibaba','My Alibaba → Orders → Order List → Export CSV or Excel'],
+      ['1688','Order management → Export orders → CSV'],
+      ['TikTok Shop (purchases)','Seller Center → Purchases → Export'],
+      ['Any spreadsheet','File → Download / Save As → .xlsx or .csv']
+    ],
+    sales:[
+      ['TikTok Shop','Seller Center → Orders → All Orders → Export → CSV or Excel'],
+      ['Whatnot','Seller Dashboard → Orders → Export Orders → Download CSV'],
+      ['eBay','My eBay → Sold → Download report → CSV'],
+      ['Other platforms','Usually: Reports or Orders → Export / Download → CSV']
+    ],
+    payroll:[
+      ['Google Sheets','File → Download → CSV or Excel (.xlsx)'],
+      ['Gusto','Reports → Payroll → Export (CSV or Excel)'],
+      ['QuickBooks','Reports → Employees → Payroll Details → Export to Excel'],
+      ['Square Payroll','Reports → Payroll History → Export CSV'],
+      ['Excel / Numbers','File → Save As → .xlsx or Export → CSV'],
+      ['Any pay tracker','As long as it has employee name + amount, it works']
+    ]
+  };
+  var g=guides[mode]||[];
+  var el=document.getElementById('import-source-guide');
+  if(!el)return;
+  el.innerHTML=g.map(function(item){
+    return '<div class="card" style="padding:14px">'+
+      '<div style="font-family:var(--display);font-size:12px;font-weight:600;color:var(--accent);margin-bottom:5px">'+item[0]+'</div>'+
+      '<p style="font-size:11px;color:var(--text2);font-family:var(--mono);line-height:1.7">'+item[1]+'</p>'+
+    '</div>';
+  }).join('');
+}
+
+function chooseSalesPlatform(plat){
+  _salesPlatform=plat;
+  // re-render mapping fields with updated defs after file is already loaded
+  if(csvData.headers.length){
+    renderMappingFields();
+    goIStep(3);
+  } else {
+    // file not yet loaded — go to upload step
+    var titles={tiktok:'Drop your TikTok Shop order export',whatnot:'Drop your Whatnot order export',other:'Drop your sales export file'};
+    var el=document.getElementById('dz-title');if(el)el.textContent=titles[plat]||'Drop your sales file';
+    goIStep(1);
+  }
+}
+
+// ── file handling ────────────────────────────────────
+
+function setupDropZone(){
+  var zone=document.getElementById('drop-zone');if(!zone)return;
+  zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('drag')});
+  zone.addEventListener('dragleave',function(){zone.classList.remove('drag')});
+  zone.addEventListener('drop',function(e){
+    e.preventDefault();zone.classList.remove('drag');
+    var f=e.dataTransfer.files[0];if(f)handleImportFile(f);else toast('Drop a CSV or Excel file','err');
+  });
+}
+
+function handleImportFile(file){
+  if(!file)return;
+  var n=file.name.toLowerCase();
+  toast('Reading '+file.name+'...');
+  if(n.endsWith('.csv')){
+    var r=new FileReader();
+    r.onload=function(e){
+      parseCSVImport(e.target.result);
+      afterFileParsed();
+    };
+    r.readAsText(file);
+  } else if(n.endsWith('.xlsx')||n.endsWith('.xls')){
+    loadSheetJS(function(){
+      var r=new FileReader();
+      r.onload=function(e){
+        parseXLSXImport(e.target.result);
+        afterFileParsed();
+      };
+      r.readAsArrayBuffer(file);
+    });
+  } else {
+    toast('Use .csv, .xlsx, or .xls','err');
+  }
+}
+
+function afterFileParsed(){
+  if(_importMode==='sales' && !_salesPlatform){
+    // Ask which platform before mapping
+    goIStep(2);
+  } else {
+    renderMappingFields();
+    goIStep(3);
+  }
+}
+
+function loadSheetJS(cb){
+  if(_xlsxLoaded){cb();return;}
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  s.onload=function(){_xlsxLoaded=true;cb();};
+  s.onerror=function(){toast('Could not load Excel reader — check your internet connection','err');};
+  document.head.appendChild(s);
+}
+
+function parseXLSXImport(ab){
+  try{
+    var wb=XLSX.read(ab,{type:'array'});
+    var ws=wb.Sheets[wb.SheetNames[0]];
+    var raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+    var hi=0;
+    for(var i=0;i<Math.min(6,raw.length);i++){if(raw[i].some(function(c){return c!=='';})){ hi=i;break;}}
+    csvData.headers=raw[hi].map(function(h){return String(h||'').trim();});
+    csvData.rows=raw.slice(hi+1).filter(function(r){return r.some(function(c){return c!=='';});}).map(function(r){
+      return csvData.headers.map(function(_,i){
+        var v=r[i];if(v===undefined||v===null)return'';
+        if(v instanceof Date)return v.toISOString().split('T')[0];
+        return String(v).trim();
+      });
+    });
+    toast('Loaded — '+csvData.rows.length+' rows, '+csvData.headers.length+' columns');
+  }catch(err){toast('Could not read Excel file: '+err.message,'err');}
+}
+
+function parseCSVImport(text){
+  var lines=text.split(/\r?\n/).filter(function(l){return l.trim();});
+  if(lines.length<2){toast('Need at least a header row and one data row','err');return;}
+  function split(line){
+    var r=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){var c=line[i];if(c==='"'){q=!q;}else if(c===','&&!q){r.push(cur.trim());cur='';}else{cur+=c;}}
+    r.push(cur.trim());return r;
+  }
+  csvData.headers=split(lines[0]);
+  csvData.rows=lines.slice(1).map(function(l){return split(l);});
+  toast('Loaded — '+csvData.rows.length+' rows, '+csvData.headers.length+' columns');
+}
+
+// ── column mapping ───────────────────────────────────
+
+function bestGuess(hint,headers){
+  var hints=hint.split(',').map(function(h){return h.trim().toLowerCase();});
+  for(var hi=0;hi<hints.length;hi++){
+    var h=hints[hi].replace(/[\s_\-]/g,'');
+    var idx=headers.findIndex(function(c){return c.toLowerCase().replace(/[\s_\-]/g,'').includes(h);});
+    if(idx>=0)return idx;
+  }
+  return -1;
+}
+
+function renderMappingFields(){
+  var el=document.getElementById('mapping-fields');if(!el)return;
+  var cnt=document.getElementById('col-count');var row=document.getElementById('row-count');
+  if(cnt)cnt.textContent=csvData.headers.length;
+  if(row)row.textContent=csvData.rows.length;
+  var defs=activeFieldDefs();
+  var mt=document.getElementById('map-title');
+  var modeLabels={inventory:'Map purchase columns',payroll:'Map payroll columns',sales:'Map sales columns'};
+  if(mt)mt.textContent=modeLabels[_importMode]||'Map columns';
+  el.innerHTML=defs.map(function(fd){
+    var g=bestGuess(fd.hint,csvData.headers);
+    var matched=g>=0;
+    return '<div class="field">'+
+      '<label style="'+(matched?'color:var(--accent)':'')+'">'+fd.label+(matched?' ✓':'')+'</label>'+
+      '<select id="map-'+fd.id+'" style="'+(matched?'border-color:var(--accent)':'')+'">'+
+      '<option value="">— skip —</option>'+
+      csvData.headers.map(function(h,i){return'<option value="'+i+'"'+(i===g?' selected':'')+'>'+h+'</option>';}).join('')+
+      '</select></div>';
+  }).join('');
+}
+
+function previewImport(){
+  var defs=activeFieldDefs();
+  // validate required
+  var required=defs.filter(function(fd){return fd.required;});
+  for(var i=0;i<required.length;i++){
+    var v=document.getElementById('map-'+required[i].id).value;
+    if(!v&&v!=='0'){toast('Please map the "'+required[i].label.replace(' *','')+'" column','err');return;}
+  }
+  var mapping={};
+  defs.forEach(function(fd){
+    var v=document.getElementById('map-'+fd.id).value;
+    mapping[fd.id]=v===''?-1:parseInt(v);
+  });
+  window._importMapping=mapping;
+
+  // Build preview table
+  var cols=defs.filter(function(fd){return mapping[fd.id]>=0;});
+  var preview=csvData.rows.slice(0,10);
+  document.getElementById('prev-head').innerHTML=cols.map(function(fd){return'<th>'+fd.label.replace(' *','')+'</th>';}).join('');
+  document.getElementById('prev-body').innerHTML=preview.map(function(row){
+    return '<tr>'+cols.map(function(fd){return'<td style="font-family:var(--mono);font-size:12px">'+(row[mapping[fd.id]]||'—')+'</td>';}).join('')+'</tr>';
+  }).join('');
+
+  // Summary banner
+  var totalRows=csvData.rows.length;
+  document.getElementById('import-count').textContent=totalRows;
+  var bannerText='';
+  if(_importMode==='inventory'){
+    bannerText='<strong style="color:var(--text)">'+totalRows+' items</strong> will be added to Inventory and posted as <strong style="color:var(--red)">negative ledger entries</strong> (expenses).';
+  } else if(_importMode==='payroll'){
+    bannerText='<strong style="color:var(--text)">'+totalRows+' pay records</strong> will be added to Payroll and posted as <strong style="color:var(--red)">negative ledger entries</strong>. New employee names are created automatically with PIN 0000.';
+  } else if(_importMode==='sales'){
+    var platLabel={tiktok:'TikTok Shop',whatnot:'Whatnot',other:'Other platform'}[_salesPlatform]||'';
+    if(_salesPlatform==='whatnot'){
+      bannerText='<strong style="color:var(--text)">'+totalRows+' rows detected</strong> from '+platLabel+'. '
+        +'<strong style="color:var(--amber)">Non-listing rows will be automatically skipped</strong> — this includes Stripe payout requests, withdrawals, balance transfers, tax remittances, adjustments, and any row not tied to an actual item sale. Only real item sales are imported and posted as <strong style="color:var(--green)">positive ledger entries</strong>.';
+    } else {
+      bannerText='<strong style="color:var(--text)">'+totalRows+' '+platLabel+' sales</strong> will be added to your Sales log and posted as <strong style="color:var(--green)">positive ledger entries</strong> (revenue). Fees and shipping are posted as expenses. Rows with negative amounts or blank item names are skipped.';
+    }
+  }
+  document.getElementById('import-summary-banner').innerHTML=bannerText;
+
+  var ptitle=document.getElementById('preview-title');
+  if(ptitle)ptitle.textContent='Preview — first '+Math.min(10,totalRows)+' of '+totalRows+' rows';
+
+  goIStep(4);
+}
+
+// ── confirm & write data ─────────────────────────────
+
+function confirmImport(){
+  var mapping=window._importMapping;
+  if(!mapping){toast('Something went wrong — go back and map columns again','err');return;}
+  if(_importMode==='inventory') confirmInventoryImport(mapping);
+  else if(_importMode==='payroll') confirmPayrollImport(mapping);
+  else if(_importMode==='sales') confirmSalesImport(mapping);
+}
+
+function confirmInventoryImport(mapping){
+  var added=0;
+  csvData.rows.forEach(function(row){
+    var name=mapping.name>=0?(row[mapping.name]||'').trim():'';if(!name)return;
+    var cost=mapping.cost>=0?parseFloat((row[mapping.cost]||'').replace(/[^0-9.]/g,''))||0:0;
+    var qty=mapping.qty>=0?parseInt(row[mapping.qty])||1:1;
+    var date=mapping.date>=0?(row[mapping.date]||'').trim().split('T')[0]:'';
+    var platform=mapping.platform>=0?(row[mapping.platform]||'').trim()||'Imported':'Imported';
+    var cat=mapping.cat>=0?(row[mapping.cat]||'').trim()||'Other':'Other';
+    var notes=mapping.notes>=0?(row[mapping.notes]||'').trim():'';
+    var id=Date.now()+added;
+    inventory.push({id,name,cost,qty,date,platform,cat,notes,sold:false,expected:0});
+    addLedgerEntry({type:'purchase',
+      description:'Purchase — '+name+(notes?' ('+notes+')':''),
+      amount:-Math.abs(cost),date:date||today(),ref:'INV-'+id});
+    added++;
+  });
+  save();
+  toast(added+' inventory items imported');
+  resetImport();
+  setTimeout(function(){adminNav('inventory',null);},900);
+}
+
+function confirmPayrollImport(mapping){
+  var added=0,skipped=0;
+  csvData.rows.forEach(function(row){
+    var name=mapping.empname>=0?(row[mapping.empname]||'').trim():'';if(!name)return;
+    var amount=mapping.amount>=0?parseFloat((row[mapping.amount]||'').replace(/[^0-9.]/g,''))||0:0;
+    if(!amount){skipped++;return;}
+    var hours=mapping.hours>=0?parseFloat((row[mapping.hours]||'').replace(/[^0-9.]/g,''))||0:0;
+    var rate=mapping.rate>=0?parseFloat((row[mapping.rate]||'').replace(/[^0-9.]/g,''))||0:0;
+    var date=mapping.date>=0?(row[mapping.date]||'').trim().split('T')[0]||today():today();
+    var role=mapping.role>=0?(row[mapping.role]||'').trim()||'Imported':'Imported';
+    var emptype=mapping.emptype>=0?(row[mapping.emptype]||'').trim()||'Employee (W-2)':'Employee (W-2)';
+    // auto-match or create employee
+    var emp=employees.find(function(e){return e.name.toLowerCase()===name.toLowerCase();});
+    var empId=emp?emp.id:('imp-'+Date.now()+added);
+    if(!emp){
+      employees.push({id:empId,name,role,rate:rate||0,type:emptype,pin:'0000',clockedIn:false,clockInTime:null,importedOnly:true});
+    }
+    payroll.push({id:Date.now()+added,empId,name,role,type:emptype,hours,rate,amount,date,source:'imported'});
+    addLedgerEntry({type:'payroll',
+      description:'Pay (import) — '+name+(role&&role!=='Imported'?' ('+role+')':''),
+      amount:-Math.abs(amount),date:date,ref:'PAY-IMP-'+(Date.now()+added)});
+    added++;
+  });
+  save();
+  var msg=added+' pay records imported';
+  if(skipped)msg+=' · '+skipped+' skipped (no amount)';
+  toast(msg);
+  resetImport();
+  setTimeout(function(){adminNav('payroll',null);},900);
+}
+
+// Patterns that identify non-listing financial rows in Whatnot (and other platform) exports.
+// These are payout requests, transfers, refund adjustments, Stripe fees, etc. that are
+// NOT tied to an actual item sale and should never enter the ledger.
+var WHATNOT_SKIP_PATTERNS=[
+  /stripe/i,
+  /payout/i,
+  /withdrawal/i,
+  /withdraw/i,
+  /transfer/i,
+  /bank\s*transfer/i,
+  /deposit/i,
+  /balance\s*adjustment/i,
+  /adjustment/i,
+  /refund\s*adjustment/i,
+  /platform\s*credit/i,
+  /promo\s*credit/i,
+  /credit\s*adjustment/i,
+  /fee\s*adjustment/i,
+  /shipping\s*label/i,
+  /label\s*purchase/i,
+  /tax\s*remittance/i,
+  /sales\s*tax/i,
+  /^tax$/i,
+  /reserve/i,
+  /hold/i,
+  /correction/i,
+  /manual\s*adjustment/i,
+  /account\s*credit/i,
+  /bonus/i,
+  /incentive/i,
+  /cash\s*out/i,
+  /cashout/i
+];
+
+// Also skip if the row's "type" or "transaction type" column contains these words
+var WHATNOT_SKIP_TYPES=[
+  /payout/i,/withdrawal/i,/transfer/i,/adjustment/i,/refund_adjustment/i,
+  /stripe/i,/balance/i,/credit/i,/debit/i,/fee_adjustment/i,/tax/i,/reserve/i
+];
+
+function isWhatnotNonListingRow(itemName, rawRow){
+  // Check item name against skip patterns
+  if(!itemName) return true; // blank item = skip
+  for(var i=0;i<WHATNOT_SKIP_PATTERNS.length;i++){
+    if(WHATNOT_SKIP_PATTERNS[i].test(itemName)) return true;
+  }
+  // Also scan every cell in the row for type-like columns
+  for(var j=0;j<rawRow.length;j++){
+    var cell=String(rawRow[j]||'').trim();
+    for(var k=0;k<WHATNOT_SKIP_TYPES.length;k++){
+      if(WHATNOT_SKIP_TYPES[k].test(cell)){
+        // Only skip if the cell value looks like a transaction type (short, no spaces or underscores)
+        if(cell.length<40 && /^[a-z_\s]+$/i.test(cell)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function confirmSalesImport(mapping){
+  var added=0, skipped=0, skippedReasons=[];
+  var isWhatnot=(_salesPlatform==='whatnot');
+
+  if(mapping.itemname<0||mapping.price<0){toast('Missing required fields','err');return;}
+
+  csvData.rows.forEach(function(row){
+    var itemName=mapping.itemname>=0?(row[mapping.itemname]||'').trim():'';
+    var rawPrice=mapping.price>=0?(row[mapping.price]||'').trim():'';
+    var price=parseFloat(rawPrice.replace(/[^0-9.\-]/g,''))||0;
+
+    // ── WHATNOT FILTER ──────────────────────────────────
+    // Skip any row that is a payout, transfer, Stripe entry,
+    // adjustment, tax remittance, or other non-listing financial row.
+    if(isWhatnot && isWhatnotNonListingRow(itemName, row)){
+      skipped++;
+      if(skippedReasons.length<5) skippedReasons.push(itemName||'(blank)');
+      return;
+    }
+
+    // For all platforms: skip rows with no item name
+    if(!itemName){ skipped++; return; }
+
+    // For all platforms: skip rows where price is negative (these are
+    // refunds/payouts that slipped through — they are not sales)
+    if(price<0){ skipped++; if(skippedReasons.length<5) skippedReasons.push(itemName+' (negative amount)'); return; }
+
+    var fee=mapping.fee>=0?parseFloat((row[mapping.fee]||'').replace(/[^0-9.]/g,''))||0:0;
+    var shipping=mapping.shipping>=0?parseFloat((row[mapping.shipping]||'').replace(/[^0-9.]/g,''))||0:0;
+    var date=mapping.date>=0?(row[mapping.date]||'').trim().split('T')[0]||today():today();
+    var qty=mapping.qty>=0?Math.max(1,parseInt(row[mapping.qty])||1):1;
+    var orderId=mapping.orderId>=0?(row[mapping.orderId]||'').trim():'';
+    var buyerName=mapping.buyerName>=0?(row[mapping.buyerName]||'').trim():'';
+    var showName=mapping.showName>=0?(row[mapping.showName]||'').trim():'';
+    var sku=mapping.sku>=0?(row[mapping.sku]||'').trim():'';
+    var category=mapping.category>=0?(row[mapping.category]||'').trim():'';
+    var status=mapping.status>=0?(row[mapping.status]||'').trim():'';
+    var cost=mapping.cost>=0?parseFloat((row[mapping.cost]||'').replace(/[^0-9.]/g,''))||0:0;
+    var platform=mapping.platform>=0?(row[mapping.platform]||'').trim():'';
+    var platLabel=platform||{tiktok:'TikTok Shop',whatnot:'Whatnot',other:'Other'}[_salesPlatform]||'Imported';
+
+    var profit=price-cost-fee-shipping;
+    var saleId=Date.now()+added;
+    var notes=[sku,buyerName,showName,orderId,status,category].filter(Boolean).join(' | ');
+
+    sales.push({id:saleId,itemId:0,itemName:itemName+(qty>1?' (x'+qty+')':''),cost,price,fee,ship:shipping,profit,date,platform:platLabel,notes,orderId,buyerName,source:'imported'});
+
+    // Ledger: revenue in (only real listing sales reach here)
+    addLedgerEntry({type:'sale',
+      description:'Sale — '+itemName+(qty>1?' x'+qty:'')+(orderId?' #'+orderId:'')+' via '+platLabel,
+      amount:price,date:date||today(),ref:'SALE-IMP-'+saleId});
+    if(fee>0) addLedgerEntry({type:'sale',
+      description:'Platform fee — '+platLabel+(orderId?' #'+orderId:''),
+      amount:-fee,date:date||today(),ref:'FEE-IMP-'+saleId});
+    if(shipping>0) addLedgerEntry({type:'sale',
+      description:'Shipping — '+itemName,
+      amount:-shipping,date:date||today(),ref:'SHIP-IMP-'+saleId});
+    added++;
+  });
+
+  save();
+
+  var msg=added+' sales imported';
+  if(skipped>0){
+    msg+=' · '+skipped+' non-listing row'+(skipped>1?'s':'')+' skipped';
+    if(isWhatnot) msg+=' (payouts, Stripe, adjustments, etc.)';
+    console.log('Skipped rows (sample):', skippedReasons);
+  }
+  toast(msg, skipped>0?'warn':'');
+  resetImport();
+  setTimeout(function(){adminNav('sales',null);},900);
+}
+
+function resetImport(){
+  csvData={headers:[],rows:[]};
+  window._importMapping=null;
+  var fi=document.getElementById('import-file');if(fi)fi.value='';
+  goIStep(0);
+}
+
+// ── templates ────────────────────────────────────────
+
+function downloadPayTemplate(){
+  var rows=[
+    ['Employee Name','Amount Paid','Hours Worked','Hourly Rate','Pay Date','Role','Type'],
+    ['Jane Smith','320.00','20','16.00','2024-01-15','Packer','Employee (W-2)'],
+    ['Mike Johnson','480.00','30','16.00','2024-01-15','Shipper','Employee (W-2)'],
+    ['Sarah Lee','750.00','','','2024-01-15','Photographer','Contractor (1099)']
+  ];
+  downloadCSV(rows,'fliptrack-payroll-template.csv');
+  toast('Pay template downloaded');
+}
+
+function downloadInvTemplate(){
+  var rows=[
+    ['Item Name','Cost Paid','Quantity','Date Purchased','Source / Platform','Category','Notes / SKU'],
+    ['Nike Air Max 90 Lot','45.00','3','2024-01-10','Alibaba','Sneakers','Size 10 deadstock'],
+    ['Vintage Levi Jeans','12.50','1','2024-01-11','Thrift store','Clothing','32x32 good condition'],
+    ['iPhone 12 (cracked)','80.00','1','2024-01-12','Facebook Marketplace','Electronics','Screen replacement needed']
+  ];
+  downloadCSV(rows,'fliptrack-inventory-template.csv');
+  toast('Inventory template downloaded');
+}
+
+// ══════════════════════════════════════════════════════
+// OVERVIEW
+// ══════════════════════════════════════════════════════
+function renderOverview(){
+  var c=document.getElementById('admin-content');
+  var rev=sales.reduce(function(a,s){return a+s.price;},0);
+  var cogs=sales.reduce(function(a,s){return a+s.cost;},0);
+  var fees=sales.reduce(function(a,s){return a+(s.fee+s.ship);},0);
+  var profit=sales.reduce(function(a,s){return a+s.profit;},0);
+  var pay=payroll.reduce(function(a,p){return a+p.amount;},0);
+  var stock=inventory.filter(function(i){return !i.sold;}).length;
+  var net=profit-pay;
+  var totalIn=ledger.filter(function(e){return e.amount>0;}).reduce(function(a,e){return a+e.amount;},0);
+  var totalOut=ledger.filter(function(e){return e.amount<0;}).reduce(function(a,e){return a+e.amount;},0);
+  var byP={};sales.forEach(function(s){byP[s.platform]=(byP[s.platform]||0)+s.profit;});
+  c.innerHTML=
+  '<div class="metrics">'+
+    '<div class="metric"><div class="metric-label">Total revenue</div><div class="metric-value accent">'+fmt(rev)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Gross profit</div><div class="metric-value '+(profit>=0?'pos':'neg')+'">'+fmt(profit)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Items in stock</div><div class="metric-value">'+stock+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Net after payroll</div><div class="metric-value '+(net>=0?'pos':'neg')+'">'+fmt(net)+'</div></div>'+
+  '</div>'+
+  '<div class="metrics">'+
+    '<div class="metric"><div class="metric-label">Total COGS</div><div class="metric-value neg">'+fmt(cogs)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Fees + shipping</div><div class="metric-value neg">'+fmt(fees)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Total payroll</div><div class="metric-value neg">'+fmt(pay)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Ledger net</div><div class="metric-value '+((totalIn+totalOut)>=0?'pos':'neg')+'">'+fmt(totalIn+totalOut)+'</div></div>'+
+  '</div>'+
+  '<div style="margin-bottom:12px"><button class="btn btn-accent btn-sm" onclick="adminNav(\'analytics\',document.querySelectorAll(\'.nav-item\')[8])">View full analytics &amp; charts ↗</button></div>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">'+
+    '<div class="card"><div class="card-title">Profit by platform</div>'+
+    (sales.length?Object.entries(byP).sort(function(a,b){return b[1]-a[1];}).map(function(kv){
+      return '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)"><span>'+kv[0]+'</span><span class="'+(kv[1]>=0?'ledger-pos':'ledger-neg')+'">'+fmtLedger(kv[1])+'</span></div>';
+    }).join(''):'<p style="font-size:12px;color:var(--text3);font-family:var(--mono)">No sales yet</p>')+
+    '</div>'+
+    '<div class="card"><div class="card-title">Labor costs</div>'+
+    (employees.length?employees.map(function(emp){
+      var hrs=payroll.filter(function(p){return p.empId===emp.id;}).reduce(function(a,p){return a+(p.hours||0);},0);
+      var paid=payroll.filter(function(p){return p.empId===emp.id;}).reduce(function(a,p){return a+p.amount;},0);
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">'+
+        '<div><span style="font-weight:500">'+emp.name+'</span><span style="color:var(--text3);font-size:11px;margin-left:8px;font-family:var(--mono)">'+hrs.toFixed(2)+'h</span></div>'+
+        '<span class="ledger-neg">'+fmt(paid)+'</span></div>';
+    }).join(''):'<p style="font-size:12px;color:var(--text3);font-family:var(--mono)">No employees yet</p>')+
+    '</div>'+
+  '</div>';
+}
+
+// ══════════════════════════════════════════════════════
+// ANALYTICS — full charts + per-item breakdown
+// ══════════════════════════════════════════════════════
+var _chartJsLoaded=false;
+var _chartInstances={};
+
+function renderAnalytics(){
+  var c=document.getElementById('admin-content');
+
+  if(!sales.length&&!inventory.length){
+    c.innerHTML='<div style="text-align:center;padding:60px 20px;color:var(--text3);font-family:var(--mono);font-size:13px">No data yet — add inventory and record some sales to see analytics.</div>';
+    return;
+  }
+
+  c.innerHTML=`
+  <div class="period-bar" id="an-period-bar">
+    <span style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-right:4px">Period:</span>
+    <button class="period-btn active" onclick="setAnPeriod('all',this)">All time</button>
+    <button class="period-btn" onclick="setAnPeriod('30',this)">Last 30 days</button>
+    <button class="period-btn" onclick="setAnPeriod('7',this)">Last 7 days</button>
+  </div>
+
+  <!-- KPI row -->
+  <div class="metrics" id="an-metrics"></div>
+
+  <!-- Chart row 1 -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">Revenue breakdown</div>
+      <div style="position:relative;height:220px"><canvas id="ch-revenue-pie"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Profit by platform</div>
+      <div style="position:relative;height:220px"><canvas id="ch-platform-bar"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Chart row 2 -->
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="card">
+      <div class="card-title">Revenue vs costs over time</div>
+      <div style="position:relative;height:220px"><canvas id="ch-timeline"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cost breakdown</div>
+      <div style="position:relative;height:220px"><canvas id="ch-cost-pie"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top items table -->
+  <div class="section-hdr"><h2>Per-item profit breakdown</h2>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="an-search" placeholder="Search items..." style="padding:5px 10px;font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:var(--mono);width:200px" oninput="filterAnTable()">
+      <button class="btn btn-ghost btn-sm" onclick="exportAnalyticsCSV()">Export CSV</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0">
+    <div class="table-wrap">
+      <table id="an-item-table">
+        <thead><tr>
+          <th style="cursor:pointer" onclick="sortAnTable('name')">Item ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('times')">Times sold ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('avgCost')">Avg cost ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('avgPrice')">Avg sale price ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('avgFees')">Avg fees ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('avgProfit')">Avg profit ↕</th>
+          <th style="cursor:pointer;text-align:right" onclick="sortAnTable('totalProfit')">Total profit ↕</th>
+          <th style="text-align:right">Margin</th>
+        </tr></thead>
+        <tbody id="an-item-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Inventory items with no sales yet -->
+  <div class="section-hdr" style="margin-top:8px"><h2>Inventory not yet sold</h2></div>
+  <div class="card" style="padding:0">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Item</th><th>Source</th><th>Units</th><th>Total cost</th><th>Cost/unit</th><th>Expected/unit</th><th>Exp profit/unit</th>
+        </tr></thead>
+        <tbody id="an-unsold-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SKU Debug Panel — shows exactly how names are being resolved -->
+  <div class="section-hdr" style="margin-top:8px">
+    <h2 style="color:var(--amber)">SKU debug panel</h2>
+    <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">use this to verify inventory names are matching sales correctly</span>
+  </div>
+  <div class="card" style="background:var(--surface2);padding:16px" id="an-debug">
+    <p style="font-size:12px;color:var(--text3);font-family:var(--mono)">Loading...</p>
+  </div>`;
+
+  loadChartJs(function(){
+    buildAnalytics('all');
+  });
+}
+
+function loadChartJs(cb){
+  if(_chartJsLoaded){cb();return;}
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+  s.onload=function(){_chartJsLoaded=true;cb();};
+  s.onerror=function(){toast('Could not load Chart.js','err');};
+  document.head.appendChild(s);
+}
+
+function setAnPeriod(p,el){
+  document.querySelectorAll('#an-period-bar .period-btn').forEach(function(b){b.classList.remove('active');});
+  el.classList.add('active');
+  buildAnalytics(p);
+}
+
+function getFilteredSales(period){
+  if(period==='all')return sales;
+  var days=parseInt(period);
+  var cutoff=Date.now()-days*86400000;
+  return sales.filter(function(s){
+    var d=s.date?new Date(s.date).getTime():0;
+    return d>=cutoff;
+  });
+}
+
+// Silently rebuild _anData in the background whenever inventory/sales change.
+// This means analytics is always fresh when you open it, regardless of what
+// page you were on when you made the change.
+function rebuildAnalyticsData(){
+  try{
+    buildItemTable(sales); // always use all sales for the background rebuild
+  }catch(e){}
+}
+
+function buildAnalytics(period){
+  var fs=getFilteredSales(period);
+  destroyCharts();
+  buildKPIs(fs,period);
+  buildRevenuePie(fs);
+  buildPlatformBar(fs);
+  buildTimeline(fs);
+  buildCostPie(fs);
+  buildItemTable(fs);
+  buildUnsoldTable();
+
+  // ── DEBUG PANEL ── shows exactly what SKUs were found so you can diagnose mismatches
+  var dbg=document.getElementById('an-debug');
+  if(!dbg)return;
+
+  // What did each inventory item resolve to?
+  var invLines=inventory.map(function(it){
+    var label=(it.friendlyName||it.name||'').trim();
+    var sku=extractSKU(label).displayName.toUpperCase();
+    var cpu=it.qty>0?(it.cost/(it.qty||1)).toFixed(2):'?';
+    return '<tr><td style="font-family:var(--mono);font-size:11px;color:var(--text2)">'+
+      (it.friendlyName?'<span style="color:var(--accent)">'+it.friendlyName+'</span>':
+       '<span style="color:var(--text3)">'+it.name+'</span>')+
+      '</td><td style="font-family:var(--mono);font-size:11px;color:var(--amber);font-weight:600">→ '+sku+'</td>'+
+      '<td style="font-family:var(--mono);font-size:11px;color:var(--text2)">$'+cpu+'/unit ('+( it.qty||1)+' units)</td></tr>';
+  }).join('');
+
+  // What did each sale resolve to?
+  var saleLines=fs.slice(0,20).map(function(s){
+    var sku=extractSKU(s.itemName).displayName.toUpperCase();
+    return '<tr><td style="font-family:var(--mono);font-size:11px;color:var(--text2)">'+s.itemName+'</td>'+
+      '<td style="font-family:var(--mono);font-size:11px;color:var(--blue);font-weight:600">→ '+sku+'</td>'+
+      '<td style="font-family:var(--mono);font-size:11px;color:var(--text2)">$'+s.price.toFixed(2)+'</td></tr>';
+  }).join('');
+
+  dbg.innerHTML=
+    '<div style="margin-bottom:10px"><strong style="font-size:12px;font-family:var(--mono);color:var(--amber)">Inventory → SKU resolution ('+inventory.length+' items)</strong>'+
+    '<table style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">Item / Friendly name</th><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">SKU used</th><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">Cost</th></tr></thead><tbody>'+invLines+'</tbody></table></div>'+
+    '<div><strong style="font-size:12px;font-family:var(--mono);color:var(--blue)">Sales → SKU resolution (showing first 20)</strong>'+
+    '<table style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">Sale item name</th><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">SKU used</th><th style="text-align:left;font-size:10px;color:var(--text3);font-family:var(--mono);padding:4px 0">Price</th></tr></thead><tbody>'+saleLines+'</tbody></table></div>';
+}
+
+function destroyCharts(){
+  Object.values(_chartInstances).forEach(function(ch){try{ch.destroy();}catch(e){}});
+  _chartInstances={};
+}
+
+// chart colors
+var CHART_COLORS=['#c8f04a','#64d2ff','#30d158','#ffd60a','#bf5af2','#ff9f0a','#ff5f57','#5ac8fa','#ffcc00','#ff3b30'];
+var CHART_COLORS_ALPHA=CHART_COLORS.map(function(c){return c+'55';});
+
+function buildKPIs(fs,period){
+  var el=document.getElementById('an-metrics');if(!el)return;
+  var rev=fs.reduce(function(a,s){return a+s.price;},0);
+  var profit=fs.reduce(function(a,s){return a+s.profit;},0);
+  var fees=fs.reduce(function(a,s){return a+(s.fee+s.ship);},0);
+  var margin=rev>0?((profit/rev)*100):0;
+  var avgProfit=fs.length>0?(profit/fs.length):0;
+  var winners=fs.filter(function(s){return s.profit>0;}).length;
+  var losers=fs.filter(function(s){return s.profit<=0;}).length;
+  el.innerHTML=
+    '<div class="metric"><div class="metric-label">Revenue ('+(period==='all'?'all time':period+'d')+')</div><div class="metric-value accent">'+fmt(rev)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Net profit</div><div class="metric-value '+(profit>=0?'pos':'neg')+'">'+fmt(profit)+'</div></div>'+
+    '<div class="metric"><div class="metric-label">Profit margin</div><div class="metric-value '+(margin>=0?'pos':'neg')+'">'+margin.toFixed(1)+'%</div></div>'+
+    '<div class="metric"><div class="metric-label">Avg profit/sale</div><div class="metric-value '+(avgProfit>=0?'pos':'neg')+'">'+fmt(avgProfit)+'</div></div>'+
+    '<div class="metric" style="grid-column:span 2"><div class="metric-label">Winning sales (profitable)</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div style="flex:1;height:8px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:'+(fs.length>0?((winners/fs.length)*100).toFixed(1):0)+'%;background:var(--green);transition:width 0.4s"></div></div><span style="font-family:var(--mono);font-size:13px;font-weight:500;color:var(--green)">'+winners+'</span><span style="color:var(--text3);font-size:12px;font-family:var(--mono)">of '+fs.length+'</span></div></div>'+
+    '<div class="metric" style="grid-column:span 2"><div class="metric-label">Losing sales (at a loss)</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><div style="flex:1;height:8px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:'+(fs.length>0?((losers/fs.length)*100).toFixed(1):0)+'%;background:var(--red);transition:width 0.4s"></div></div><span style="font-family:var(--mono);font-size:13px;font-weight:500;color:var(--red)">'+losers+'</span><span style="color:var(--text3);font-size:12px;font-family:var(--mono)">of '+fs.length+'</span></div></div>';
+}
+
+function buildRevenuePie(fs){
+  var el=document.getElementById('ch-revenue-pie');if(!el||!fs.length)return;
+  var rev=fs.reduce(function(a,s){return a+s.price;},0);
+  var cogs=fs.reduce(function(a,s){return a+s.cost;},0);
+  var fees=fs.reduce(function(a,s){return a+(s.fee+s.ship);},0);
+  var net=fs.reduce(function(a,s){return a+s.profit;},0);
+  var labels=['Net profit','Item cost (COGS)','Fees & shipping'];
+  var data=[Math.max(0,net),cogs,fees];
+  var colors=['#c8f04a','#ff5f57','#ffd60a'];
+  _chartInstances['revenue-pie']=new Chart(el,{
+    type:'doughnut',
+    data:{labels:labels,datasets:[{data:data,backgroundColor:colors,borderWidth:2,borderColor:'#111114'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{position:'right',labels:{color:'#999',font:{size:11},boxWidth:12,padding:10}},
+      tooltip:{callbacks:{label:function(ctx){var val=ctx.raw||0;var pct=rev>0?((val/rev)*100).toFixed(1):'0';return ' '+fmt(val)+' ('+pct+'%)';}}}
+    }}
+  });
+}
+
+function buildPlatformBar(fs){
+  var el=document.getElementById('ch-platform-bar');if(!el)return;
+  if(!fs.length){el.parentElement.innerHTML+='<p style="font-size:12px;color:var(--text3);font-family:var(--mono);text-align:center;margin-top:20px">No sales yet</p>';return;}
+  var byP={};
+  fs.forEach(function(s){
+    if(!byP[s.platform])byP[s.platform]={rev:0,profit:0,count:0};
+    byP[s.platform].rev+=s.price;
+    byP[s.platform].profit+=s.profit;
+    byP[s.platform].count++;
+  });
+  var entries=Object.entries(byP).sort(function(a,b){return b[1].profit-a[1].profit;});
+  var labels=entries.map(function(e){return e[0];});
+  var profitData=entries.map(function(e){return parseFloat(e[1].profit.toFixed(2));});
+  var revData=entries.map(function(e){return parseFloat(e[1].rev.toFixed(2));});
+  var bgColors=profitData.map(function(v){return v>=0?'rgba(200,240,74,0.7)':'rgba(255,95,87,0.7)';});
+  _chartInstances['platform-bar']=new Chart(el,{
+    type:'bar',
+    data:{labels:labels,datasets:[
+      {label:'Revenue',data:revData,backgroundColor:'rgba(100,210,255,0.3)',borderColor:'#64d2ff',borderWidth:1},
+      {label:'Profit',data:profitData,backgroundColor:bgColors,borderColor:profitData.map(function(v){return v>=0?'#c8f04a':'#ff5f57';}),borderWidth:1}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{labels:{color:'#999',font:{size:11},boxWidth:12}},
+      tooltip:{callbacks:{label:function(ctx){return ' '+ctx.dataset.label+': '+fmt(ctx.raw);}}}
+    },scales:{
+      x:{ticks:{color:'#555',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#555',font:{size:10},callback:function(v){return'$'+v;}},grid:{color:'rgba(255,255,255,0.04)'}}
+    }}
+  });
+}
+
+function buildTimeline(fs){
+  var el=document.getElementById('ch-timeline');if(!el||!fs.length)return;
+  // Group by date
+  var byDate={};
+  fs.forEach(function(s){
+    var d=s.date||today();
+    if(!byDate[d])byDate[d]={rev:0,cost:0,profit:0};
+    byDate[d].rev+=s.price;
+    byDate[d].cost+=s.cost+(s.fee+s.ship);
+    byDate[d].profit+=s.profit;
+  });
+  var dates=Object.keys(byDate).sort();
+  // running totals
+  var runRev=0,runCost=0,runProfit=0;
+  var revArr=[],costArr=[],profitArr=[];
+  dates.forEach(function(d){
+    runRev+=byDate[d].rev;runCost+=byDate[d].cost;runProfit+=byDate[d].profit;
+    revArr.push(parseFloat(runRev.toFixed(2)));
+    costArr.push(parseFloat(runCost.toFixed(2)));
+    profitArr.push(parseFloat(runProfit.toFixed(2)));
+  });
+  var fmtLabel=function(d){try{return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'});}catch(e){return d;}};
+  _chartInstances['timeline']=new Chart(el,{
+    type:'line',
+    data:{labels:dates.map(fmtLabel),datasets:[
+      {label:'Revenue',data:revArr,borderColor:'#64d2ff',backgroundColor:'rgba(100,210,255,0.08)',fill:true,tension:0.3,pointRadius:2,borderWidth:2},
+      {label:'Costs',data:costArr,borderColor:'#ff5f57',backgroundColor:'rgba(255,95,87,0.06)',fill:true,tension:0.3,pointRadius:2,borderWidth:2},
+      {label:'Profit',data:profitArr,borderColor:'#c8f04a',backgroundColor:'rgba(200,240,74,0.08)',fill:true,tension:0.3,pointRadius:2,borderWidth:2}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{labels:{color:'#999',font:{size:11},boxWidth:12}},
+      tooltip:{mode:'index',intersect:false,callbacks:{label:function(ctx){return' '+ctx.dataset.label+': '+fmt(ctx.raw);}}}
+    },scales:{
+      x:{ticks:{color:'#555',font:{size:10},maxTicksLimit:8},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#555',font:{size:10},callback:function(v){return'$'+v;}},grid:{color:'rgba(255,255,255,0.04)'}}
+    },interaction:{mode:'nearest',axis:'x',intersect:false}}
+  });
+}
+
+function buildCostPie(fs){
+  var el=document.getElementById('ch-cost-pie');if(!el||!fs.length)return;
+  var cogs=fs.reduce(function(a,s){return a+s.cost;},0);
+  var feesP=fs.reduce(function(a,s){return a+s.fee;},0);
+  var shipping=fs.reduce(function(a,s){return a+s.ship;},0);
+  var labor=payroll.reduce(function(a,p){return a+p.amount;},0);
+  var data=[cogs,feesP,shipping,labor].map(function(v){return parseFloat(v.toFixed(2));});
+  var labels=['Cost of goods','Platform fees','Shipping','Payroll/labor'];
+  var colors=['#ff5f57','#ffd60a','#64d2ff','#bf5af2'];
+  _chartInstances['cost-pie']=new Chart(el,{
+    type:'doughnut',
+    data:{labels:labels,datasets:[{data:data,backgroundColor:colors,borderWidth:2,borderColor:'#111114'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{position:'right',labels:{color:'#999',font:{size:11},boxWidth:12,padding:8}},
+      tooltip:{callbacks:{label:function(ctx){return' '+ctx.label+': '+fmt(ctx.raw);}}}
+    }}
+  });
+}
+
+// ── per-item table ───────────────────────────────────
+var _anSort={col:'totalProfit',dir:-1};
+var _anData=[];
+
+/**
+ * normalizeName — strip noise, lowercase, split into tokens.
+ * Used for both the SKU extractor and fuzzy grouping.
+ */
+function normalizeName(raw){
+  var s=(raw||'').trim()
+    .replace(/\s*\(x\d+\)\s*/gi,'')       // remove (x2) qty
+    .replace(/\b(earnings?\s+for\s+selling\s+an?\s+|sale\s+of\s+|commission\s+for\s+)/gi,'')
+    .replace(/[^a-z0-9\s\-]/gi,' ')
+    .replace(/\s+/g,' ')
+    .trim()
+    .toLowerCase();
+  return s;
+}
+
+function tokenize(name){
+  return normalizeName(name).split(' ').filter(function(t){return t.length>0;});
+}
+
+/**
+ * fuzzyGroupKey — given a name, return a canonical group key.
+ *
+ * Strategy:
+ * 1. Extract the most specific token(s) — all-caps codes like KNSET, 120W, etc.
+ * 2. If no caps code found, use the longest meaningful tokens shared across
+ *    similar names (handled at aggregation time via similarity scoring).
+ * 3. Returns a stable lowercase key used to group items.
+ */
+function extractSKU(raw){
+  var name=(raw||'').trim();
+  var clean=name.replace(/\s*\(x\d+\)\s*/gi,'').trim();
+
+  // Rule 1 — "earnings for selling a/an XXXX" or "sale of XXXX"
+  var m=clean.match(/(?:selling\s+an?\s+|sale\s+of\s+)([A-Z0-9][A-Z0-9\-_\/]{1,15})/i);
+  if(m){var tok=m[1].toUpperCase();return {sku:tok,displayName:tok};}
+
+  // Rule 2 — ends with "for XXXX"
+  m=clean.match(/\bfor\s+([A-Z0-9][A-Z0-9\-_\/]{1,15})\s*$/i);
+  if(m){var tok=m[1].toUpperCase();return {sku:tok,displayName:tok};}
+
+  // Rule 3 — ALL-CAPS tokens (check UPPERCASE version of clean so mixed-case still matches)
+  var cleanUpper=clean.toUpperCase();
+  var allCaps=(cleanUpper.match(/\b[A-Z][A-Z0-9\-_]{1,11}\b/g)||[])
+    .filter(function(t){return t.length>=2;});
+  if(allCaps.length>0){
+    allCaps.sort(function(a,b){return a.length-b.length;});
+    var shortest=allCaps[0].length;
+    var group=allCaps.filter(function(t){return t.length<=shortest+2;}).slice(0,3).join(' ');
+    return {sku:group,displayName:group};
+  }
+
+  // Rule 4 — fallback: short clean name uppercased
+  var fallback=clean.toUpperCase().replace(/[^A-Z0-9\s]/g,'').replace(/\s+/g,' ').trim();
+  return {sku:fallback,displayName:fallback};
+}
+
+/**
+ * tokenSimilarity — Jaccard similarity on token sets, weighted by token length.
+ * Returns 0.0–1.0. Two names that share "120w" and "white" score high.
+ */
+function tokenSimilarity(a,b){
+  var ta=tokenize(a);
+  var tb=tokenize(b);
+  if(!ta.length||!tb.length) return 0;
+  var setA={},setB={},inter=0,union=0;
+  ta.forEach(function(t){setA[t]=(setA[t]||0)+t.length;});
+  tb.forEach(function(t){setB[t]=(setB[t]||0)+t.length;});
+  var allKeys={};
+  Object.keys(setA).forEach(function(k){allKeys[k]=1;});
+  Object.keys(setB).forEach(function(k){allKeys[k]=1;});
+  Object.keys(allKeys).forEach(function(k){
+    var w=k.length; // weight by length — "120w" counts more than "a"
+    if(setA[k]&&setB[k]){inter+=w;union+=w;}
+    else union+=w;
+  });
+  return union>0?inter/union:0;
+}
+
+/**
+ * FUZZY_THRESHOLD — names scoring above this are merged into the same group.
+ * 0.45 catches "120W White" + "5-port 120W White" + "120W Charger White"
+ * but keeps "120W" and "65W" separate.
+ */
+var FUZZY_THRESHOLD=0.45;
+
+/**
+ * fuzzyGroup — given an array of {name, ...} objects, merge names that are
+ * sufficiently similar into groups. Returns a map of groupKey → canonical display name.
+ *
+ * Uses union-find (disjoint set) for correctness.
+ */
+function fuzzyGroupNames(names){
+  var n=names.length;
+  var parent=names.map(function(_,i){return i;});
+  function find(x){while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;}
+  function union(a,b){parent[find(a)]=find(b);}
+
+  for(var i=0;i<n;i++){
+    for(var j=i+1;j<n;j++){
+      if(tokenSimilarity(names[i],names[j])>=FUZZY_THRESHOLD){
+        union(i,j);
+      }
+    }
+  }
+  // Build group map: root index → array of member indices
+  var groups={};
+  for(var i=0;i<n;i++){
+    var r=find(i);
+    if(!groups[r])groups[r]=[];
+    groups[r].push(i);
+  }
+  // For each group pick the shortest non-noise display name as canonical
+  var result={};
+  Object.keys(groups).forEach(function(r){
+    var members=groups[r];
+    var sorted=members.slice().sort(function(a,b){
+      return names[a].length-names[b].length;
+    });
+    var canonical=names[sorted[0]];
+    members.forEach(function(i){result[i]=canonical;});
+  });
+  return result;
+}
+
+function buildItemTable(fs){
+  // ── Build inventory cost map keyed by SKU ────────────────────────────────
+  var invCostMap={};  // SKU → {totalCost, totalUnits}
+
+  inventory.forEach(function(it){
+    var label=(it.friendlyName||it.name||'').trim();
+    var sku=extractSKU(label).displayName.toUpperCase();
+    console.log('[INV]',JSON.stringify(it.name),'friendlyName=',JSON.stringify(it.friendlyName),'→ SKU=',sku,'cost=',it.cost,'qty=',it.qty||1);
+    if(!sku) return;
+    if(!invCostMap[sku]) invCostMap[sku]={totalCost:0,totalUnits:0};
+    invCostMap[sku].totalCost+=it.cost||0;
+    invCostMap[sku].totalUnits+=(it.qty||1);
+  });
+  console.log('[INV MAP]',JSON.stringify(invCostMap));
+
+  // ── Get avg cost/unit for a SKU ──────────────────────────────────────────
+  function getAvgCpu(sku){
+    var s=invCostMap[sku];
+    if(s&&s.totalUnits>0) return s.totalCost/s.totalUnits;
+    return 0;
+  }
+
+  // ── Resolve every sale to its SKU ────────────────────────────────────────
+  function getSaleSKU(s){
+    var sku=extractSKU(s.itemName).displayName.toUpperCase();
+    console.log('[SALE]',JSON.stringify(s.itemName),'→ SKU=',sku,'invCpu=',getAvgCpu(sku));
+    return sku;
+  }
+
+  // ── Group sales by SKU ───────────────────────────────────────────────────
+  var map={};  // SKU → {sales[], totalRev, rawNames[]}
+  fs.forEach(function(s){
+    var sku=getSaleSKU(s);
+    if(!map[sku]) map[sku]={sku:sku,sales:[],totalRev:0,rawNames:[]};
+    if(map[sku].rawNames.indexOf(s.itemName)<0) map[sku].rawNames.push(s.itemName);
+    map[sku].sales.push(s);
+    map[sku].totalRev+=s.price;
+  });
+
+  // ── Calculate stats ──────────────────────────────────────────────────────
+  // Also compute unsold stock per SKU from inventory
+  var stockMap={};  // SKU → {units, totalCostUnsold}
+  inventory.forEach(function(it){
+    if(it.sold) return;
+    var label=(it.friendlyName||it.name||'').trim();
+    var sku=extractSKU(label).displayName.toUpperCase();
+    if(!sku) return;
+    if(!stockMap[sku]) stockMap[sku]={units:0,totalCost:0};
+    stockMap[sku].units+=(it.qty||1);
+    stockMap[sku].totalCost+=it.cost||0;
+  });
+
+  _anData=Object.values(map).map(function(g){
+    var n=g.sales.length;
+    var avgPrice=g.totalRev/n;
+    var avgFees=g.sales.reduce(function(a,s){return a+(s.fee+s.ship);},0)/n;
+    var invCpu=getAvgCpu(g.sku);
+    var saleCostAvg=g.sales.reduce(function(a,s){return a+s.cost;},0)/n;
+    var avgCost=invCpu>0?invCpu:saleCostAvg;
+    var avgProfit=avgPrice-avgCost-avgFees;
+    var margin=avgPrice>0?(avgProfit/avgPrice*100):0;
+    var stock=stockMap[g.sku]||{units:0,totalCost:0};
+    return {
+      name:g.sku,
+      sku:g.sku,
+      rawNames:g.rawNames,
+      times:n,
+      avgCost:avgCost,
+      avgPrice:avgPrice,
+      avgFees:avgFees,
+      avgProfit:avgProfit,
+      totalProfit:avgProfit*n,
+      totalRev:g.totalRev,
+      margin:margin,
+      fromInventory:invCpu>0,
+      stockUnits:stock.units,
+      stockCost:stock.totalCost,
+      avgCostForStock:stock.units>0?(stock.totalCost/stock.units):0
+    };
+  });
+  renderAnTable();
+}
+
+function sortAnTable(col){
+  if(_anSort.col===col)_anSort.dir*=-1;
+  else{_anSort.col=col;_anSort.dir=-1;}
+  renderAnTable();
+}
+
+function filterAnTable(){
+  renderAnTable();
+}
+
+function renderAnTable(){
+  var tb=document.getElementById('an-item-body');if(!tb)return;
+  var q=(document.getElementById('an-search')||{}).value||'';
+  var filtered=_anData.filter(function(r){
+    var search=q.toLowerCase();
+    return r.name.toLowerCase().includes(search)||
+      r.rawNames.join(' ').toLowerCase().includes(search);
+  });
+  var col=_anSort.col,dir=_anSort.dir;
+  filtered.sort(function(a,b){
+    var av=typeof a[col]==='string'?a[col].toLowerCase():a[col];
+    var bv=typeof b[col]==='string'?b[col].toLowerCase():b[col];
+    return av>bv?dir:av<bv?-dir:0;
+  });
+  if(!filtered.length){tb.innerHTML='<tr class="empty-row"><td colspan="8">No sold items match</td></tr>';return;}
+  tb.innerHTML=filtered.map(function(r){
+    var profClass=r.avgProfit>=0?'ledger-pos':'ledger-neg';
+    var totClass=r.totalProfit>=0?'ledger-pos':'ledger-neg';
+    var marginClass=r.margin>=0?'ledger-pos':'ledger-neg';
+    var barW=Math.min(100,Math.abs(r.margin)).toFixed(0);
+    var barColor=r.margin>=0?'var(--green)':'var(--red)';
+
+    // SKU name + raw sale names subtitle
+    var uniqueRaw=r.rawNames.filter(function(n){return n.toUpperCase()!==r.name.toUpperCase();});
+    var subtitle=uniqueRaw.length?'<div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px;white-space:normal;line-height:1.4">'+uniqueRaw.slice(0,3).join(' · ')+(uniqueRaw.length>3?' +more':'')+'</div>':'';
+
+    // Stock info line
+    var stockLine='';
+    if(r.stockUnits>0){
+      stockLine='<div style="margin-top:5px;padding:4px 6px;background:var(--surface3);border-radius:4px;display:inline-block">'+
+        '<span style="font-size:10px;font-family:var(--mono);color:var(--text3)">IN STOCK: </span>'+
+        '<span style="font-size:11px;font-family:var(--mono);font-weight:500;color:var(--amber)">'+r.stockUnits+' units</span>'+
+        '<span style="font-size:10px;font-family:var(--mono);color:var(--text3)"> · avg paid </span>'+
+        '<span style="font-size:11px;font-family:var(--mono);color:var(--red)">'+fmt(r.avgCostForStock)+'/unit</span>'+
+        '<span style="font-size:10px;font-family:var(--mono);color:var(--text3)"> · total paid </span>'+
+        '<span style="font-size:11px;font-family:var(--mono);color:var(--red)">'+fmt(r.stockCost)+'</span>'+
+      '</div>';
+    } else {
+      stockLine='<div style="margin-top:4px;font-size:10px;font-family:var(--mono);color:var(--text3)">no stock remaining</div>';
+    }
+
+    return '<tr>'+
+      '<td style="min-width:200px">'+
+        '<span style="font-weight:600;font-family:var(--mono);color:var(--accent);font-size:13px;letter-spacing:0.3px">'+r.name+'</span>'+
+        subtitle+
+        stockLine+
+      '</td>'+
+      '<td style="text-align:right;font-family:var(--mono)">'+r.times+'</td>'+
+      '<td style="text-align:right;font-family:var(--mono);color:var(--red)">'+fmt(r.avgCost)+
+        (r.fromInventory?'<div style="font-size:10px;color:var(--text3)">from purchases</div>':'')+'</td>'+
+      '<td style="text-align:right;font-family:var(--mono);color:var(--blue)">'+fmt(r.avgPrice)+'</td>'+
+      '<td style="text-align:right;font-family:var(--mono);color:var(--text2)">'+fmt(r.avgFees)+'</td>'+
+      '<td style="text-align:right;font-family:var(--mono);font-weight:500" class="'+profClass+'">'+fmt(r.avgProfit)+'</td>'+
+      '<td style="text-align:right;font-family:var(--mono);font-weight:500" class="'+totClass+'">'+fmt(r.totalProfit)+'</td>'+
+      '<td style="text-align:right;min-width:90px">'+
+        '<div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">'+
+          '<div style="width:40px;height:5px;border-radius:3px;background:var(--surface3);overflow:hidden">'+
+            '<div style="height:100%;width:'+barW+'%;background:'+barColor+'"></div>'+
+          '</div>'+
+          '<span class="'+marginClass+'" style="font-family:var(--mono);font-size:12px">'+r.margin.toFixed(1)+'%</span>'+
+        '</div>'+
+      '</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function buildUnsoldTable(){
+  var tb=document.getElementById('an-unsold-body');if(!tb)return;
+  var unsold=inventory.filter(function(i){return !i.sold;});
+  if(!unsold.length){tb.innerHTML='<tr class="empty-row"><td colspan="7">All inventory has been sold</td></tr>';return;}
+
+  // Group by normalised friendly name directly — no fuzzy needed here
+  var grouped={};
+  unsold.forEach(function(it){
+    var key=normalizeName(it.friendlyName||it.name);
+    var display=it.friendlyName||it.name;
+    if(!grouped[key])grouped[key]={items:[],displayName:display};
+    grouped[key].items.push(it);
+  });
+
+  var rows=[];
+  Object.values(grouped).forEach(function(g){
+    var totalQty=g.items.reduce(function(a,it){return a+(it.qty||1);},0);
+    var totalCost=g.items.reduce(function(a,it){return a+it.cost;},0);
+    var cpuArr=g.items.map(function(it){return it.qty>0?(it.cost/(it.qty||1)):it.cost;});
+    var avgCpu=cpuArr.reduce(function(a,v){return a+v;},0)/cpuArr.length;
+    var expected=g.items.find(function(it){return it.expected>0;});
+    var expPrice=expected?expected.expected:0;
+    var expProfit=expPrice>0?expPrice-avgCpu:0;
+    var sources=[...new Set(g.items.map(function(it){return it.platform;}))].join(', ');
+    var notes=g.items.map(function(it){return it.notes;}).filter(Boolean).join(' / ');
+    rows.push('<tr>'+
+      '<td style="font-weight:500">'+g.displayName+
+        (g.items.length>1?'<div style="font-size:10px;color:var(--text3);font-family:var(--mono)">'+g.items.length+' orders grouped</div>':'')+
+        (notes?'<div style="font-size:11px;color:var(--text3);font-family:var(--mono)">'+notes+'</div>':'')+
+      '</td>'+
+      '<td style="color:var(--text2)">'+sources+'</td>'+
+      '<td style="font-family:var(--mono)">'+totalQty+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--red)">'+fmt(totalCost)+'</td>'+
+      '<td style="font-family:var(--mono);color:var(--amber)">$'+avgCpu.toFixed(2)+'/unit</td>'+
+      '<td style="font-family:var(--mono);color:var(--text2)">'+(expPrice?fmt(expPrice)+'/unit':'—')+'</td>'+
+      '<td style="font-family:var(--mono)" class="'+(expProfit>=0?'ledger-pos':'ledger-neg')+'">'+(expPrice?fmt(expProfit)+'/unit':'—')+'</td>'+
+    '</tr>');
+  });
+  tb.innerHTML=rows.join('');
+}
+
+function exportAnalyticsCSV(){
+  var rows=[['SKU / Code','Original item names','Times sold','Avg cost','Avg sale price','Avg fees+ship','Avg profit','Total profit','Margin %']];
+  _anData.forEach(function(r){
+    rows.push([
+      r.name,
+      r.rawNames.join(' | '),
+      r.times,
+      r.avgCost.toFixed(2),
+      r.avgPrice.toFixed(2),
+      r.avgFees.toFixed(2),
+      r.avgProfit.toFixed(2),
+      r.totalProfit.toFixed(2),
+      r.margin.toFixed(1)+'%'
+    ]);
+  });
+  downloadCSV(rows,'fliptrack-analytics.csv');
+  toast('Analytics exported');
+}
+
+// ══════════════════════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════════════════════
+
+function renderSettings(){
+  var c=document.getElementById('admin-content');
+  c.innerHTML=`
+  <div class="card">
+    <div class="card-title">Business settings</div>
+    <div class="form-grid g2">
+      <div class="field"><label>Business name</label><input id="set-bizname" value="${settings.bizName||''}"></div>
+    </div>
+    <button class="btn btn-accent" onclick="saveSettings()">Save</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Change admin password</div>
+    <div class="form-grid g2">
+      <div class="field"><label>Current password</label><input type="password" id="set-pw-current"></div>
+      <div></div>
+      <div class="field"><label>New password</label><input type="password" id="set-pw-new"></div>
+      <div class="field"><label>Confirm new password</label><input type="password" id="set-pw-confirm"></div>
+    </div>
+    <button class="btn btn-accent" onclick="changeAdminPw()">Update password</button>
+  </div>
+  <div class="card" style="border-color:rgba(255,95,87,0.25)">
+    <div class="card-title" style="color:var(--red)">Danger zone</div>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:14px;font-family:var(--mono)">These actions are permanent and cannot be undone.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-red btn-sm" onclick="clearAll()">Clear all data</button>
+    </div>
+  </div>`;
+}
+
+function saveSettings(){
+  settings.bizName=document.getElementById('set-bizname').value.trim()||'My Resale Co';
+  save();toast('Settings saved');
+}
+function changeAdminPw(){
+  var cur=document.getElementById('set-pw-current').value;
+  var nw=document.getElementById('set-pw-new').value;
+  var cf=document.getElementById('set-pw-confirm').value;
+  if(cur!==settings.adminPw){toast('Current password is wrong','err');return;}
+  if(nw.length<4){toast('New password must be at least 4 characters','err');return;}
+  if(nw!==cf){toast('Passwords do not match','err');return;}
+  settings.adminPw=nw;save();toast('Admin password updated');
+  ['set-pw-current','set-pw-new','set-pw-confirm'].forEach(function(id){document.getElementById(id).value='';});
+}
+function clearAll(){
+  if(!confirm('This will permanently delete ALL data — employees, timesheets, payroll, inventory, sales, and ledger. Are you sure?'))return;
+  if(!confirm('Last chance. This cannot be undone. Delete everything?'))return;
+  ['ft3-emp','ft3-time','ft3-pay','ft3-inv','ft3-sales','ft3-ledger','ft3-settings'].forEach(function(k){
+    localStorage.removeItem(k);
+  });
+  location.reload();
+}
+
+// ══════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════
+// BACKUP & EXPORT
+// ══════════════════════════════════════════════════════
+function renderBackup(){
+  var c=document.getElementById('admin-content');
+  var lastBackup=settings.lastBackup||'Never';
+  c.innerHTML=`
+  <div class="card">
+    <div class="card-title">Download full backup — Excel spreadsheet</div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);line-height:1.9;margin-bottom:16px">
+      Downloads a single <strong style="color:var(--text)">.xlsx</strong> file with every tab of your data: Inventory, Sales, Payroll, Ledger, Employees, and Timesheets. Open it in Google Sheets or Excel. Keep a copy somewhere safe.
+    </p>
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:16px;font-size:12px;font-family:var(--mono);color:var(--text2)">
+      <div>Last backup: <strong style="color:var(--accent)">${lastBackup}</strong></div>
+      <div style="margin-top:4px">Inventory: ${inventory.length} &nbsp;·&nbsp; Sales: ${sales.length} &nbsp;·&nbsp; Payroll: ${payroll.length} &nbsp;·&nbsp; Ledger: ${ledger.length}</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-accent" onclick="exportAllXLSX()">&#8659; Download Excel backup (.xlsx)</button>
+      <button class="btn btn-ghost" onclick="exportAllCSVZip()">&#8659; Download as separate CSVs</button>
+      <button class="btn btn-ghost" onclick="exportJSONBackup()">&#8659; Export JSON backup</button>
+      <button class="btn btn-ghost" onclick="forceSyncNow()">&#8645; Sync to cloud now</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Restore from backup</div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);line-height:1.8;margin-bottom:14px">
+      Import a FlipTrack JSON backup. <strong style="color:var(--red)">This overwrites all current data.</strong>
+    </p>
+    <button class="btn btn-ghost" onclick="document.getElementById('restore-file').click()">&#8593; Restore from JSON</button>
+    <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreFromJSON(this.files[0])">
+  </div>
+  <div class="card">
+    <div class="card-title">Backup reminder</div>
+    <p style="font-size:12px;color:var(--text2);font-family:var(--mono);line-height:1.8">
+      FlipTrack stores everything in your browser. Download a backup <strong style="color:var(--text)">at least once a week</strong> — especially after bulk inventory additions or a busy sales day.
+    </p>
+  </div>`;
+}
+
+var _xlsxWriterLoaded=false;
+function loadXLSXWriter(cb){
+  if(_xlsxWriterLoaded&&window.XLSX){cb();return;}
+  if(typeof _xlsxLoaded!=='undefined'&&_xlsxLoaded&&window.XLSX){_xlsxWriterLoaded=true;cb();return;}
+  var s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  s.onload=function(){_xlsxWriterLoaded=true;cb();};
+  s.onerror=function(){toast('Could not load Excel library — check internet','err');};
+  document.head.appendChild(s);
+}
+
+function exportAllXLSX(){
+  toast('Building spreadsheet...');
+  loadXLSXWriter(function(){
+    try{
+      var wb=XLSX.utils.book_new();
+      // Inventory
+      var invRows=[['ID','Order ID / Name','Friendly Name','Source','Category','Total Order Cost ($)','Units','Cost Per Unit ($)','Expected Per Unit ($)','Notes','Date','Status']];
+      inventory.forEach(function(it){
+        var cpu=it.qty>0?(it.cost/(it.qty||1)).toFixed(2):'';
+        invRows.push([it.id,it.name,it.friendlyName||'',it.platform,it.cat||'',it.cost,it.qty||1,cpu,it.expected||'',it.notes||'',it.date||'',it.sold?'Sold':'In stock']);
+      });
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(invRows),'Inventory');
+      // Sales
+      var salesRows=[['Sale ID','Item Name','Platform','Sale Price ($)','Item Cost ($)','Platform Fee ($)','Shipping ($)','Profit ($)','Date','Order ID','Buyer']];
+      sales.forEach(function(s){salesRows.push([s.id,s.itemName,s.platform,s.price,s.cost,s.fee,s.ship,s.profit,s.date||'',s.orderId||'',s.buyerName||'']);});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(salesRows),'Sales');
+      // Payroll
+      var payRows=[['ID','Employee','Role','Type','Hours','Rate ($/hr)','Amount Paid ($)','Date']];
+      payroll.forEach(function(p){payRows.push([p.id,p.name,p.role,p.type||'',p.hours||'',p.rate||'',p.amount,p.date||'']);});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(payRows),'Payroll');
+      // Ledger
+      var ledRows=[['ID','Date','Type','Description','Amount ($)','Ref']];
+      ledger.forEach(function(e){ledRows.push([e.id,e.date,e.type,e.description,e.amount,e.ref||'']);});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ledRows),'Ledger');
+      // Employees
+      var empRows=[['ID','Name','Role','Type','Hourly Rate ($)','Clocked In Now']];
+      employees.forEach(function(e){empRows.push([e.id,e.name,e.role,e.type||'',e.rate||0,e.clockedIn?'Yes':'No']);});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(empRows),'Employees');
+      // Timesheets
+      var timeRows=[['ID','Employee','Role','Clock In','Clock Out','Hours','Pay Earned ($)','Paid?']];
+      timelog.forEach(function(t){timeRows.push([t.id,t.empName,t.role,t.clockIn?new Date(t.clockIn).toLocaleString():'',t.clockOut?new Date(t.clockOut).toLocaleString():'',t.hours?t.hours.toFixed(2):'',t.earned?t.earned.toFixed(2):'',t.paid?'Yes':'No']);});
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(timeRows),'Timesheets');
+      // Summary
+      var rev=sales.reduce(function(a,s){return a+s.price;},0);
+      var profit=sales.reduce(function(a,s){return a+s.profit;},0);
+      var labor=payroll.reduce(function(a,p){return a+p.amount;},0);
+      var sumRows=[
+        ['FlipTrack Full Backup',''],['Exported',new Date().toLocaleString()],['Business',settings.bizName||'My Resale Co'],['',''],
+        ['METRIC','VALUE'],['Total revenue ($)',rev.toFixed(2)],['Gross profit ($)',profit.toFixed(2)],
+        ['Total payroll ($)',labor.toFixed(2)],['Net after payroll ($)',(profit-labor).toFixed(2)],
+        ['Items in stock',inventory.filter(function(i){return !i.sold;}).length],
+        ['Total sales',sales.length],['Total inventory orders',inventory.length],['Employees',employees.length]
+      ];
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sumRows),'Summary');
+      var fname='FlipTrack-Backup-'+new Date().toISOString().split('T')[0]+'.xlsx';
+      XLSX.writeFile(wb,fname);
+      settings.lastBackup=new Date().toLocaleString();save();
+      toast('Backup downloaded: '+fname);
+      setTimeout(function(){if(document.getElementById('admin-content'))renderBackup();},600);
+    }catch(err){toast('Export failed: '+err.message,'err');}
+  });
+}
+
+function exportAllCSVZip(){
+  var sets=[
+    {name:'inventory',rows:[['ID','Name','Friendly Name','Source','Category','Total Cost','Units','Cost/Unit','Expected','Notes','Date','Status'],
+      ...inventory.map(function(it){var cpu=it.qty>0?(it.cost/(it.qty||1)).toFixed(2):'';return[it.id,it.name,it.friendlyName||'',it.platform,it.cat||'',it.cost,it.qty||1,cpu,it.expected||'',it.notes||'',it.date||'',it.sold?'Sold':'In stock'];})]},
+    {name:'sales',rows:[['Sale ID','Item','Platform','Price','Cost','Fee','Ship','Profit','Date'],...sales.map(function(s){return[s.id,s.itemName,s.platform,s.price,s.cost,s.fee,s.ship,s.profit,s.date||''];})]},
+    {name:'payroll',rows:[['ID','Employee','Role','Hours','Rate','Amount','Date'],...payroll.map(function(p){return[p.id,p.name,p.role,p.hours||'',p.rate||'',p.amount,p.date||''];})]},
+    {name:'ledger',rows:[['ID','Date','Type','Description','Amount','Ref'],...ledger.map(function(e){return[e.id,e.date,e.type,e.description,e.amount,e.ref||''];})]},
+  ];
+  sets.forEach(function(s,i){setTimeout(function(){downloadCSV(s.rows,'FlipTrack-'+s.name+'-'+new Date().toISOString().split('T')[0]+'.csv');},i*500);});
+  toast('4 CSV files downloading...');
+}
+
+function forceSyncNow(){
+  if(!_db||!_fbUser){toast('Not logged in to Firebase — data saves locally only','err');return;}
+  toast('Syncing to cloud...');
+  fbSaveAll();
+  setTimeout(function(){toast('Cloud sync complete ✓');},2000);
+}
+
+function exportJSONBackup(){
+  var data={version:2,exported:new Date().toISOString(),employees:employees,timelog:timelog,payroll:payroll,inventory:inventory,sales:sales,ledger:ledger,settings:{bizName:settings.bizName}};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='FlipTrack-JSON-'+new Date().toISOString().split('T')[0]+'.json';a.click();
+  toast('JSON backup downloaded');
+}
+
+function restoreFromJSON(file){
+  if(!file)return;
+  if(!confirm('This will REPLACE all your current data with the backup. Cannot be undone. Continue?'))return;
+  var r=new FileReader();
+  r.onload=function(e){
+    try{
+      var data=JSON.parse(e.target.result);
+      if(!data.version||!data.inventory){toast('Invalid backup file','err');return;}
+      employees=data.employees||[];timelog=data.timelog||[];payroll=data.payroll||[];
+      inventory=data.inventory||[];sales=data.sales||[];ledger=data.ledger||[];
+      if(data.settings&&data.settings.bizName)settings.bizName=data.settings.bizName;
+      save();toast('Restored — '+inventory.length+' items, '+sales.length+' sales');
+      setTimeout(function(){renderAdmin('overview');},600);
+    }catch(err){toast('Could not read backup: '+err.message,'err');}
+  };
+  r.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════
+function downloadCSV(rows,filename){
+  var csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+  var a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=filename;a.click();
+}
+
+// ══════════════════════════════════════════════════════
+// FIREBASE AUTH + LOGIN UI
+// ══════════════════════════════════════════════════════
+function showFbLogin(){
+  document.getElementById('fb-login-form').style.display='';
+  document.getElementById('fb-register-form').style.display='none';
+  document.getElementById('fb-login-error').textContent='';
+}
+function showFbRegister(){
+  document.getElementById('fb-login-form').style.display='none';
+  document.getElementById('fb-register-form').style.display='';
+  document.getElementById('fb-reg-error').textContent='';
+}
+function fbSetError(id,msg){document.getElementById(id).textContent=msg;}
+
+function fbSignIn(){
+  var email=document.getElementById('fb-email').value.trim();
+  var pass=document.getElementById('fb-password').value;
+  if(!email||!pass){fbSetError('fb-login-error','Enter your email and password.');return;}
+  fbSetError('fb-login-error','Signing in...');
+  firebase.auth().signInWithEmailAndPassword(email,pass)
+    .catch(function(e){fbSetError('fb-login-error',e.message);});
+}
+
+function fbRegister(){
+  var email=document.getElementById('fb-reg-email').value.trim();
+  var pass=document.getElementById('fb-reg-password').value;
+  var conf=document.getElementById('fb-reg-confirm').value;
+  if(!email||!pass){fbSetError('fb-reg-error','Fill in all fields.');return;}
+  if(pass.length<6){fbSetError('fb-reg-error','Password must be at least 6 characters.');return;}
+  if(pass!==conf){fbSetError('fb-reg-error','Passwords do not match.');return;}
+  fbSetError('fb-reg-error','Creating account...');
+  firebase.auth().createUserWithEmailAndPassword(email,pass)
+    .catch(function(e){fbSetError('fb-reg-error',e.message);});
+}
+
+function fbSignOut(){
+  if(!confirm('Sign out?'))return;
+  firebase.auth().signOut();
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+document.getElementById('admin-pw-input').addEventListener('keydown',function(e){if(e.key==='Enter')adminLogin();});
+
+try{
+  firebase.initializeApp(FIREBASE_CONFIG);
+  _db=firebase.firestore();
+
+  firebase.auth().onAuthStateChanged(function(user){
+    if(user){
+      _fbUser=user;
+      var badge=document.getElementById('fb-user-badge');
+      var emailSpan=document.getElementById('fb-user-email');
+      if(badge)badge.style.display='';
+      if(emailSpan)emailSpan.textContent=user.email;
+      var soBtn=document.getElementById('fb-signout-btn');
+      if(soBtn)soBtn.style.display='';
+      document.getElementById('fb-loading').style.display='';
+      document.getElementById('fb-login-form').style.display='none';
+      document.getElementById('fb-register-form').style.display='none';
+      fbLoadAll(function(){
+        document.getElementById('fb-loading').style.display='none';
+        rebuildAnalyticsData();
+        renderClockPortal();
+        showScreen('clock');
+      });
+    } else {
+      _fbUser=null;_db=firebase.firestore();
+      var badge=document.getElementById('fb-user-badge');
+      if(badge)badge.style.display='none';
+      var soBtn=document.getElementById('fb-signout-btn');
+      if(soBtn)soBtn.style.display='none';
+      employees=[];timelog=[];payroll=[];inventory=[];sales=[];ledger=[];
+      settings={adminPw:'admin123',bizName:'My Resale Co'};
+      showFbLogin();
+      showScreen('firebase-login');
+    }
+  });
+}catch(e){
+  console.error('Firebase init error:',e);
+  // Fallback: run on localStorage only
+  renderClockPortal();
+  showScreen('clock');
+}
+
+</script>
+</body>
+</html>
